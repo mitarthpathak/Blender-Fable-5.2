@@ -108,6 +108,7 @@ func _ready() -> void:
 	add_child(_life)
 	_life.setup(_street_lights)
 	_noise.frequency = 1.0
+	MillInterior.attach(self)           # the way into the mill, and its inside (scripts/mill/)
 	print("town ready: %d collision bodies, %d meshes kept, %d instanced into %d multimeshes (%d of them culled chunks), %d street lights" % [
 		stats["bodies"], stats["meshes"], stats["instanced"], stats["multimeshes"], stats.get("chunks", 0), _street_lights.size()])
 	var args := OS.get_cmdline_user_args()
