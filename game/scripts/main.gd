@@ -285,6 +285,7 @@ func _setup_environment() -> void:
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
+	GraphicsExtras.attach(self)     # post-processing, mist, dust, cobwebs, flashlight beam (scripts/graphics/)
 
 
 ## High: volumetric fog, SDFGI, screen-space reflections and occlusion.
