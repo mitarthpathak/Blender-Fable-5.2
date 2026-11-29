@@ -169,6 +169,7 @@ func _look_selftest() -> void:
 	print("TEST world menu: opens %s, closes %s" % [open, not _panel.visible])
 	var held := await _input_checks()
 	print("TEST look-selftest passed: ", ok and time_hours > start and flying and back and open and held)
+	get_tree().quit()
 
 
 ## With the World menu open the player stands still; with the free camera
@@ -215,7 +216,6 @@ func _input_checks() -> bool:
 		toggle_free_camera()
 		print("TEST free camera: E leaves the front door alone: %s" % steady)
 	return still and steady
-	get_tree().quit()
 
 
 # --- The look -------------------------------------------------------------------
