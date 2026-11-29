@@ -85,6 +85,7 @@ var _shadow_timer := 0.0
 
 func _enter_tree() -> void:
 	add_to_group("outdoor_world")       # LightingPresets: no SDFGI sky light out here
+	process_priority = 10               # after LightingPresets: _update_indoor_fog has the last word
 
 
 func _ready() -> void:
@@ -232,6 +233,7 @@ func _process(delta: float) -> void:
 			_update_shadows(main)
 			_update_mill(main)
 		_update_halos()
+		_update_indoor_fog(main, delta)
 	if _life:
 		var daylight := 0.0
 		var presets := main.get_node_or_null("LightingPresets") if main else null
@@ -368,6 +370,34 @@ func _update_mill(main: Node) -> void:
 		mill.material_override = _mill_shape
 	else:
 		mill.material_override = null
+
+
+## The player's house in Godot x, z (world.gd's INDOORS), with a small margin.
+const HOUSE_INDOORS := Rect2(-0.5, -8.5, 8.8, 9.0)
+var _indoors := 0.0                 # 0 out on the street .. 1 inside the house
+
+
+## Low has no volumetric fog, and in the town the presets give it the street's
+## thick, pale distance fog everywhere: inside the house the rooms went milky
+## and flat. Indoors it now eases to the preset's own indoor fog (the house
+## world's), as world.gd does in the house world. Runs after LightingPresets
+## (process_priority) so a preset push does not undo it for a frame.
+func _update_indoor_fog(main: Node, delta: float) -> void:
+	var presets := main.get_node_or_null("LightingPresets") as LightingPresets
+	var camera := get_viewport().get_camera_3d()
+	if presets == null or camera == null or main.world_env == null:
+		return
+	var at := camera.global_position
+	var inside := _quality == "low" and HOUSE_INDOORS.has_point(Vector2(at.x, at.z)) and at.y < 7.0
+	var was := _indoors
+	_indoors = move_toward(_indoors, 1.0 if inside else 0.0, delta * 1.5)
+	if _indoors <= 0.0 and was <= 0.0:
+		return                      # out on the street: the preset's values stand
+	var env: Environment = main.world_env.environment
+	var p := presets.preset()
+	var f := smoothstep(0.0, 1.0, _indoors)
+	env.fog_light_color = p.outdoor_distance_fog_color.lerp(p.distance_fog_color, f)
+	env.fog_density = lerpf(p.outdoor_distance_fog_density, p.distance_fog_density, f)
 
 
 func _update_shadows(main: Node) -> void:

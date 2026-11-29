@@ -45,6 +45,9 @@ var flashlight: SpotLight3D
 var rig: CharacterRig            # null while the player is a capsule
 var force_aim := false           # tools and tests: aim as if the right mouse button were held
 var first_person := false        # V: the camera at the eyes instead of over the shoulder
+## A menu has the mouse and keyboard (the World menu, F4): the player stands
+## still, the camera does not turn, and clicks stay with the menu.
+var input_locked := false
 
 var _eye := Vector3(0.0, EYE_HEIGHT, 0.0)   # first-person camera, relative to the player (world axes)
 var _crosshair: Control
@@ -202,18 +205,45 @@ func body_yaw() -> float:
 	return rotation.y + (rig.rotation.y if rig else 0.0)
 
 
+## Below this the player has dropped through a gap in the collision: the
+## lowest ground anywhere (the mill yard) is at -3.2.
+const FALL_LIMIT := -25.0
+var _safe_spot := Vector3.INF     # the last place the player stood on the floor
+var _safe_timer := 0.0
+
+
+## Remember where the player last stood, and put them back there if they ever
+## fall out of the world, instead of falling for ever under the town.
+func _catch_fall(delta: float) -> void:
+	_safe_timer -= delta
+	if is_on_floor() and _safe_timer <= 0.0:
+		_safe_timer = 0.5
+		_safe_spot = global_position
+	if global_position.y < FALL_LIMIT and _safe_spot != Vector3.INF:
+		global_position = _safe_spot + Vector3(0.0, 0.1, 0.0)
+		velocity = Vector3.ZERO
+		reset_physics_interpolation()
+		push_warning("Player fell out of the world; put back at %s" % _safe_spot)
+
+
 ## How far the spring arm let the camera out, against the length it wants.
 func arm_lengths() -> Vector2:
 	return Vector2(_arm.get_hit_length(), _arm.spring_length)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if input_locked:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# The camera orbits on its own; the body only turns when it moves or aims
 		# (scripts/character.gd), as in a third-person action game.
 		_pivot.rotation.y -= event.relative.x * MOUSE_SENSITIVITY
 		_pivot.rotation.x = clampf(_pivot.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -1.2, 0.9)
 	elif event is InputEventMouseButton and event.pressed:
+		# Only a real click takes the mouse back: the wheel is a "button" too,
+		# and scrolling over a freed pointer used to capture it again.
+		if event.button_index != MOUSE_BUTTON_LEFT and event.button_index != MOUSE_BUTTON_RIGHT:
+			return
 		if rig and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.button_index == MOUSE_BUTTON_LEFT:
 			rig.fire()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -228,14 +258,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif Input.is_action_just_pressed("jump") and not input_locked:
 		velocity.y = JUMP_VELOCITY
 		if rig:
 			rig.jump()
 
 	# Movement is relative to where the camera looks: W+A goes forward and to
 	# the left of the view, diagonally, whatever way the body is facing.
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if input_locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var view := Basis(Vector3.UP, view_yaw())
 	var direction := (view * Vector3(input.x, 0.0, input.y)).normalized()
 	var speed := RUN_SPEED if Input.is_action_pressed("run") else WALK_SPEED
@@ -243,6 +273,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target.x, ACCELERATION * delta)
 	velocity.z = move_toward(velocity.z, target.z, ACCELERATION * delta)
 	move_and_slide()
+	_catch_fall(delta)
 
 	var aiming := force_aim or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if rig:

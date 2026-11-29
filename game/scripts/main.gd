@@ -106,6 +106,10 @@ func _setup_input() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
+		# E is also "up" for the free camera (F6): it must not swing a door
+		# by the player standing somewhere else. Nor with the World menu open.
+		if not _player_in_control():
+			return
 		var door := _nearest_door()
 		if door:
 			toggle_door(door)
@@ -400,8 +404,17 @@ func _setup_hud() -> void:
 	layer.add_child(_prompt)
 
 
+## False while the free camera flies (the player stands still, its processing
+## off) or a menu has taken the input (player.input_locked).
+func _player_in_control() -> bool:
+	return player != null and player.is_physics_processing() and not player.get("input_locked")
+
+
 func _update_prompt() -> void:
 	if not _prompt:
+		return
+	if not _player_in_control():
+		_prompt.text = ""
 		return
 	var door := _nearest_door()
 	_prompt.text = ("E  %s door" % ("close" if _door_open[door] else "open")) if door else ""
@@ -490,4 +503,10 @@ func _self_test() -> void:
 		pulled += 1 if arm.x < arm.y - 0.05 else 0
 		print("TEST hall camera arm, facing %d deg: %.2f of %.2f m" % [quarter * 90, arm.x, arm.y])
 	print("TEST spring arm pulls in indoors: %s" % ("PASS" if pulled > 0 else "FAIL"))
+	# Dropped through the world: the player is put back where they last stood.
+	player.global_position = Vector3(0.9, -30.0, -2.2)
+	for i in 10:
+		await get_tree().physics_frame
+	print("TEST fell out of the world, put back at y=%.2f: %s" % [
+		player.global_position.y, "PASS" if player.global_position.y > -1.0 else "FAIL"])
 	get_tree().quit()

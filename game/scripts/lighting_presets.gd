@@ -167,7 +167,54 @@ func _look_selftest() -> void:
 	var open := _panel.visible
 	toggle_panel()
 	print("TEST world menu: opens %s, closes %s" % [open, not _panel.visible])
-	print("TEST look-selftest passed: ", ok and time_hours > start and flying and back and open)
+	var held := await _input_checks()
+	print("TEST look-selftest passed: ", ok and time_hours > start and flying and back and open and held)
+
+
+## With the World menu open the player stands still; with the free camera
+## flying, E (its "up") leaves the doors alone.
+func _input_checks() -> bool:
+	var player := main.get("player") as CharacterBody3D
+	if player == null:
+		return true
+	toggle_panel()
+	var before := player.global_position
+	Input.action_press("move_forward")
+	for i in 40:
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	var walked := Vector2(player.global_position.x - before.x, player.global_position.z - before.z).length()
+	toggle_panel()
+	var still: bool = walked < 0.05 and not player.get("input_locked")
+	print("TEST world menu holds the player: moved %.2f m with W held behind it (want 0), unlocked after: %s" % [
+		walked, not player.get("input_locked")])
+	var doors: Array = main.get("_doors")
+	var door: Node3D = null
+	for d in doors:
+		if String(d.name) == "door_front":
+			door = d
+	var steady := true
+	if door:
+		player.global_position = Vector3(1.78, 0.05, -0.95)        # by the front door, as at the start
+		for i in 4:
+			await get_tree().physics_frame
+		var turn: float = door.rotation.y
+		toggle_free_camera()
+		var press := InputEventAction.new()
+		press.action = "interact"
+		press.pressed = true
+		Input.parse_input_event(press)
+		await get_tree().physics_frame
+		var release := InputEventAction.new()
+		release.action = "interact"
+		release.pressed = false
+		Input.parse_input_event(release)
+		for i in 70:
+			await get_tree().physics_frame
+		steady = is_equal_approx(door.rotation.y, turn)
+		toggle_free_camera()
+		print("TEST free camera: E leaves the front door alone: %s" % steady)
+	return still and steady
 	get_tree().quit()
 
 
@@ -677,6 +724,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## F6: leave the player where they stand and fly a camera; F6 again goes back.
 func toggle_free_camera() -> void:
+	if _panel and _panel.visible:
+		toggle_panel()                # the menu gives the mouse and the player back first
 	var player: Node3D = main.get("player")
 	if free_camera:
 		free_camera.queue_free()
@@ -713,6 +762,15 @@ func toggle_panel() -> void:
 		_sync_ui()
 	else:
 		Input.mouse_mode = _mouse_before
+	# While the menu is open the player stands still and clicks stay with the
+	# menu; before, WASD walked on behind it and a click beside the panel took
+	# the mouse back with the panel still open.
+	var player: Node = main.get("player")
+	if player and "input_locked" in player:
+		player.input_locked = _panel.visible
+	if free_camera:                   # the free camera flies on WASD too
+		free_camera.set_process(not _panel.visible)
+		free_camera.set_process_unhandled_input(not _panel.visible)
 
 
 func _toast_look() -> void:

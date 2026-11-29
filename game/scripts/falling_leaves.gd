@@ -81,4 +81,20 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		# follows the camera where it is drawn (between physics steps), every frame
-		global_position = cam.get_global_transform_interpolated().origin + Vector3(0.0, HEIGHT_ABOVE, 0.0)
+		var eye := cam.get_global_transform_interpolated().origin
+		global_position = eye + Vector3(0.0, HEIGHT_ABOVE, 0.0)
+		# GPU particles pass through everything: under a roof they drifted down
+		# through the ceilings into the rooms. Seen from a roof's shelter, the
+		# leaves are put away (from outside the roof hides those that pass it).
+		visible = not _sheltered(eye)
+
+
+## Under a roof the player can stand under: the player's house and its porch.
+const SHELTERS: Array[Rect2] = [Rect2(-0.5, -8.5, 8.8, 11.6)]
+
+
+func _sheltered(at: Vector3) -> bool:
+	for rect in SHELTERS:
+		if rect.has_point(Vector2(at.x, at.z)) and at.y < 9.0:
+			return true
+	return false
