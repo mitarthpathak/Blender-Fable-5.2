@@ -1,0 +1,387 @@
+class_name MillKit
+extends RefCounted
+## A small mesh kit for the inside of the Halden mill: boxes, oriented boxes,
+## cylinders, rods and quads, grouped by material into one surface each, with
+## UVs projected from world space (so brick courses and floor slabs line up
+## across pieces), vertex colours for grime and tint, and tangents for the
+## normal maps. Boxes and rods can carry simple collision shapes.
+##
+## The materials reuse the town's Poly Haven sets (assets/town/textures):
+## albedo, OpenGL normal and ARM (occlusion, roughness, metal) maps, so the
+## mill sits in the same world as the street outside.
+##
+##   var kit := MillKit.new()
+##   kit.box("brick", Vector3(0, 0, 0), Vector3(10, 4, 0.4), Color.WHITE, true)
+##   kit.build(parent, "receiving")      # MeshInstance3D per material + StaticBody3D
+##   var mesh := kit.to_mesh()           # or one ArrayMesh (a prop for a MultiMesh)
+
+const TEX := "res://assets/town/textures/"
+## key: [albedo, normal, arm, tile (m), base tint]
+const SETS := {
+	"brick": ["factory_brick_diff_1k.jpg", "factory_brick_nor_gl_1k.jpg", "factory_brick_arm_1k.jpg", 2.4, Color(0.78, 0.70, 0.64)],
+	"brick_red": ["red_brick_diff_2k.jpg", "red_brick_nor_gl_2k.jpg", "red_brick_arm_2k.jpg", 2.6, Color(0.72, 0.66, 0.62)],
+	"floor": ["concrete_floor_worn_02_diff_2k.jpg", "concrete_floor_worn_02_nor_gl_2k.jpg", "concrete_floor_worn_02_arm_2k.jpg", 5.0, Color(0.62, 0.60, 0.56)],
+	"damaged": ["damaged_concrete_floor_diff_1k.jpg", "damaged_concrete_floor_nor_gl_1k.jpg", "damaged_concrete_floor_arm_1k.jpg", 3.5, Color(0.66, 0.64, 0.60)],
+	"concrete": ["dirty_concrete_diff_1k.jpg", "dirty_concrete_nor_gl_1k.jpg", "dirty_concrete_arm_1k.jpg", 3.0, Color(0.70, 0.68, 0.64)],
+	"iron": ["rusty_metal_02_diff_1k.jpg", "rusty_metal_02_nor_gl_1k.jpg", "rusty_metal_02_arm_1k.jpg", 1.6, Color(0.80, 0.78, 0.76)],
+	"painted": ["metal_neutral_diff.jpg", "rusty_painted_metal_nor_gl_1k.jpg", "rusty_painted_metal_arm_1k.jpg", 1.4, Color(0.34, 0.38, 0.35)],
+	"plate": ["metal_plate_diff_1k.jpg", "metal_plate_nor_gl_1k.jpg", "metal_plate_arm_1k.jpg", 1.5, Color(0.62, 0.62, 0.60)],
+	"tin": ["rusty_corrugated_iron_diff_1k.jpg", "rusty_corrugated_iron_nor_gl_1k.jpg", "rusty_corrugated_iron_arm_1k.jpg", 2.0, Color(0.70, 0.66, 0.62)],
+	"wood": ["weathered_planks_diff_1k.jpg", "weathered_planks_nor_gl_1k.jpg", "weathered_planks_arm_1k.jpg", 2.0, Color(0.66, 0.60, 0.54)],
+	"plywood": ["plywood_diff_1k.jpg", "plywood_nor_gl_1k.jpg", "plywood_arm_1k.jpg", 2.0, Color(0.72, 0.66, 0.58)],
+	"fabric": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.62, 0.58, 0.52)],
+	"plaster": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.58, 0.58, 0.54)],
+	"rubber": ["rubber_tiles_diff_1k.jpg", "rubber_tiles_nor_gl_1k.jpg", "rubber_tiles_arm_1k.jpg", 1.0, Color(0.30, 0.30, 0.30)],
+}
+
+static var _materials := {}       # key -> Material, shared by every kit
+
+var collide_body: StaticBody3D
+var _surfaces := {}               # key -> [verts, normals, uvs, colors]
+var _shapes: Array = []           # [Shape3D, Transform3D]
+
+
+# --- Materials -------------------------------------------------------------------
+
+## The shared material for a key: a SETS texture set, or one of the flat ones
+## (glass, dark, emissive panes) made here.
+static func material(key: String) -> Material:
+	if _materials.has(key):
+		return _materials[key]
+	var mat: Material
+	if SETS.has(key):
+		var s: Array = SETS[key]
+		var m := ORMMaterial3D.new()
+		m.resource_name = "mill_" + key
+		m.albedo_texture = load(TEX + s[0])
+		m.albedo_color = s[4]
+		m.normal_enabled = true
+		m.normal_texture = load(TEX + s[1])
+		m.normal_scale = 1.0
+		m.orm_texture = load(TEX + s[2])
+		m.vertex_color_use_as_albedo = true
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if key == "fabric":
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat = m
+	else:
+		var m := StandardMaterial3D.new()
+		m.resource_name = "mill_" + key
+		m.vertex_color_use_as_albedo = true
+		match key:
+			"dark":                    # the black behind openings
+				m.albedo_color = Color(0.02, 0.02, 0.022)
+				m.roughness = 1.0
+			"glass":                   # skylights and windows seen from inside: grime lit by the night
+				m.albedo_texture = load(TEX + "glass_dirty_diff.png")
+				m.albedo_color = Color(0.30, 0.34, 0.38)
+				m.emission_enabled = true
+				m.emission = Color(0.10, 0.13, 0.18)
+				m.emission_energy_multiplier = 0.55
+				m.emission_texture = load(TEX + "glass_dirty_diff.png")
+				m.roughness = 0.35
+				m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			"glass_clear":             # the office partition: see-through, smeared
+				m.albedo_texture = load(TEX + "glass_dirty_diff.png")
+				m.albedo_color = Color(0.55, 0.58, 0.6, 0.28)
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.roughness = 0.35
+				m.metallic_specular = 0.35
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			"glass_broken":            # a pane with the night behind it
+				m.albedo_color = Color(0.06, 0.07, 0.09)
+				m.emission_enabled = true
+				m.emission = Color(0.16, 0.2, 0.28)
+				m.emission_energy_multiplier = 0.8
+			"bulb":                    # a lamp that is on: driven by MillLights
+				m.albedo_color = Color(1.0, 0.85, 0.6)
+				m.emission_enabled = true
+				m.emission = Color(1.0, 0.72, 0.42)
+				m.emission_energy_multiplier = 6.0
+			"red_lamp":
+				m.albedo_color = Color(0.5, 0.05, 0.03)
+				m.emission_enabled = true
+				m.emission = Color(1.0, 0.08, 0.04)
+				m.emission_energy_multiplier = 4.0
+			"skin":                    # the dress forms: old canvas over plaster
+				m.albedo_texture = load(TEX + "fabric_diff.png")
+				m.albedo_color = Color(0.78, 0.72, 0.64)
+				m.roughness = 0.9
+				m.uv1_scale = Vector3(2.0, 2.0, 2.0)
+			"shadow":                  # the watcher: something that drinks the light
+				m.albedo_color = Color(0.012, 0.011, 0.012)
+				m.roughness = 0.95
+				m.metallic_specular = 0.1
+			_:
+				m.albedo_color = Color(0.5, 0.5, 0.5)
+		mat = m
+	_materials[key] = mat
+	return mat
+
+
+# --- Primitives ------------------------------------------------------------------
+
+func _arrays(key: String) -> Array:
+	if not _surfaces.has(key):
+		_surfaces[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray()]
+	return _surfaces[key]
+
+
+## A planar quad a, b, c, d (counter-clockwise seen from its front) with uvs.
+func quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2, color := Color.WHITE) -> void:
+	var s := _arrays(key)
+	var n := (b - a).cross(c - a).normalized()
+	if n == Vector3.ZERO:
+		n = (c - a).cross(d - a).normalized()
+	# Godot draws clockwise triangles as the front.
+	for v in [[a, ua], [c, uc], [b, ub], [a, ua], [d, ud], [c, uc]]:
+		s[0].append(v[0])
+		s[1].append(n)
+		s[2].append(v[1])
+		s[3].append(color)
+
+
+## A quad with uvs projected from world space along its normal (tile from SETS).
+func wall_quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color := Color.WHITE) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	var t := _tile(key)
+	quad(key, a, b, c, d, _proj(a, n, t), _proj(b, n, t), _proj(c, n, t), _proj(d, n, t), color)
+
+
+func _tile(key: String) -> float:
+	return (SETS[key][3] as float) if SETS.has(key) else 1.0
+
+
+## World-space uv for a point on a face with normal n: walls read across and
+## down, floors and ceilings across and along.
+static func _proj(p: Vector3, n: Vector3, tile: float) -> Vector2:
+	var ax := absf(n.x)
+	var ay := absf(n.y)
+	var az := absf(n.z)
+	if ay >= ax and ay >= az:
+		return Vector2(p.x, p.z * signf(n.y)) / tile
+	if ax >= az:
+		return Vector2(-p.z * signf(n.x), -p.y) / tile
+	return Vector2(p.x * signf(n.z), -p.y) / tile
+
+
+## An axis-aligned box from lo to hi. `skip`: faces left out ("+x-y..."), for
+## faces against a wall or the floor. `grime`: darken towards the bottom.
+func box(key: String, lo: Vector3, hi: Vector3, color := Color.WHITE, collide := false,
+		skip := "", grime := 0.0) -> void:
+	var p := [Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z),
+		Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)]
+	var faces := {
+		"+x": [1, 2, 6, 5], "-x": [4, 7, 3, 0], "+y": [3, 7, 6, 2], "-y": [4, 0, 1, 5],
+		"+z": [5, 6, 7, 4], "-z": [0, 3, 2, 1],
+	}
+	var h := maxf(hi.y - lo.y, 0.001)
+	for f in faces:
+		if skip.contains(f):
+			continue
+		var idx: Array = faces[f]
+		var cols: Array[Color] = []
+		for i in idx:
+			var v: Vector3 = p[i]
+			var g := 1.0 - grime * clampf(1.0 - (v.y - lo.y) / minf(h, 1.6), 0.0, 1.0)
+			cols.append(Color(color.r * g, color.g * g, color.b * g, color.a))
+		var t := _tile(key)
+		var n: Vector3 = ((p[idx[1]] as Vector3) - (p[idx[0]] as Vector3)).cross((p[idx[2]] as Vector3) - (p[idx[0]] as Vector3)).normalized()
+		var s := _arrays(key)
+		var tri := [0, 2, 1, 0, 3, 2]
+		for k in tri:
+			var v: Vector3 = p[idx[k]]
+			s[0].append(v)
+			s[1].append(n)
+			s[2].append(_proj(v, n, t))
+			s[3].append(cols[k])
+	if collide:
+		var shape := BoxShape3D.new()
+		shape.size = (hi - lo).abs()
+		_shapes.append([shape, Transform3D(Basis.IDENTITY, (lo + hi) / 2.0)])
+
+
+## A box of `size` placed by `xform` (centre and turn), uvs from its own axes.
+func obox(key: String, xform: Transform3D, size: Vector3, color := Color.WHITE, collide := false) -> void:
+	var h := size / 2.0
+	var lp := [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z),
+		Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]
+	var faces := [[1, 2, 6, 5], [4, 7, 3, 0], [3, 7, 6, 2], [4, 0, 1, 5], [5, 6, 7, 4], [0, 3, 2, 1]]
+	var t := _tile(key)
+	for idx in faces:
+		var ln: Vector3 = ((lp[idx[1]] as Vector3) - (lp[idx[0]] as Vector3)).cross((lp[idx[2]] as Vector3) - (lp[idx[0]] as Vector3)).normalized()
+		var w: Array[Vector3] = []
+		var uv: Array[Vector2] = []
+		for i in idx:
+			w.append(xform * (lp[i] as Vector3))
+			uv.append(_proj(lp[i] as Vector3, ln, t))
+		quad(key, w[0], w[1], w[2], w[3], uv[0], uv[1], uv[2], uv[3], color)
+	if collide:
+		var shape := BoxShape3D.new()
+		shape.size = size
+		_shapes.append([shape, xform])
+
+
+## A cylinder from `base` along `axis` (its length is the height).
+func cylinder(key: String, base: Vector3, axis: Vector3, radius: float, segments := 10,
+		color := Color.WHITE, caps := true, radius_top := -1.0, collide := false) -> void:
+	if radius_top < 0.0:
+		radius_top = radius
+	var length := axis.length()
+	var up := axis / length
+	var side := up.cross(Vector3.UP if absf(up.y) < 0.95 else Vector3.RIGHT).normalized()
+	var fwd := up.cross(side).normalized()
+	var t := _tile(key)
+	var circ := TAU * radius
+	for i in segments:
+		var a0 := TAU * i / segments
+		var a1 := TAU * (i + 1) / segments
+		var d0 := side * cos(a0) + fwd * sin(a0)
+		var d1 := side * cos(a1) + fwd * sin(a1)
+		var p0 := base + d0 * radius
+		var p1 := base + d1 * radius
+		var q0 := base + axis + d0 * radius_top
+		var q1 := base + axis + d1 * radius_top
+		var u0 := circ * i / segments / t
+		var u1 := circ * (i + 1) / segments / t
+		# outward faces: p0, p1, q1, q0 is counter-clockwise seen from outside
+		quad(key, p0, p1, q1, q0, Vector2(u0, length / t), Vector2(u1, length / t), Vector2(u1, 0.0), Vector2(u0, 0.0), color)
+		if caps:
+			var top := base + axis
+			quad(key, top, q0, q1, top, Vector2(0.5, 0.5), Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5),
+				Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5), Vector2(0.5, 0.5), color)
+			quad(key, base, p1, p0, base, Vector2(0.5, 0.5), Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5),
+				Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5), Vector2(0.5, 0.5), color)
+	if collide:
+		var shape := CylinderShape3D.new()
+		shape.radius = maxf(radius, radius_top)
+		shape.height = length
+		_shapes.append([shape, Transform3D(Basis(Quaternion(Vector3.UP, up)), base + axis / 2.0)])
+
+
+## A turned shape: `profile` is (radius, height) pairs from the bottom up,
+## swept round the vertical axis through `centre`. A radius of 0 closes it.
+## `squash` scales the section (x, z) for oval shapes such as a torso.
+func lathe(key: String, centre: Vector3, profile: Array, segments := 12, color := Color.WHITE,
+		squash := Vector2.ONE) -> void:
+	var t := _tile(key)
+	var rings: Array = []
+	for p in profile:
+		var ring: Array[Vector3] = []
+		for i in segments + 1:
+			var a := TAU * i / segments
+			ring.append(centre + Vector3(cos(a) * p.x * squash.x, p.y, sin(a) * p.x * squash.y))
+		rings.append(ring)
+	var height := 0.0
+	for k in profile.size() - 1:
+		var p0: Vector2 = profile[k]
+		var p1: Vector2 = profile[k + 1]
+		var v0 := height / t
+		height += Vector2(p1.x - p0.x, p1.y - p0.y).length()
+		var v1 := height / t
+		for i in segments:
+			var circ := TAU * maxf(p0.x, 0.05) / t
+			var u0 := circ * i / segments
+			var u1 := circ * (i + 1) / segments
+			var a: Vector3 = rings[k][i]
+			var b: Vector3 = rings[k][i + 1]
+			var c: Vector3 = rings[k + 1][i + 1]
+			var d: Vector3 = rings[k + 1][i]
+			# rings go anticlockwise seen from above: b, a, d, c faces outwards
+			quad(key, b, a, d, c, Vector2(u1, -v0), Vector2(u0, -v0), Vector2(u0, -v1), Vector2(u1, -v1), color)
+
+
+## A collision box only, nothing drawn.
+func collider_box(xform: Transform3D, size: Vector3) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	_shapes.append([shape, xform])
+
+
+## A rod from a to b.
+func rod(key: String, a: Vector3, b: Vector3, radius: float, segments := 6, color := Color.WHITE) -> void:
+	cylinder(key, a, b - a, radius, segments, color, false)
+
+
+## Add another kit's surfaces, moved by `xform` (props assembled from parts).
+func merge(other: MillKit, xform := Transform3D.IDENTITY) -> void:
+	var nb := xform.basis.inverse().transposed()
+	for key in other._surfaces:
+		var src: Array = other._surfaces[key]
+		var dst := _arrays(key)
+		for i in (src[0] as PackedVector3Array).size():
+			dst[0].append(xform * (src[0][i] as Vector3))
+			dst[1].append((nb * (src[1][i] as Vector3)).normalized())
+			dst[2].append(src[2][i])
+			dst[3].append(src[3][i])
+	for s in other._shapes:
+		_shapes.append([s[0], xform * (s[1] as Transform3D)])
+
+
+func has_geometry() -> bool:
+	return not _surfaces.is_empty()
+
+
+func triangle_count() -> int:
+	var n := 0
+	for key in _surfaces:
+		n += (_surfaces[key][0] as PackedVector3Array).size() / 3
+	return n
+
+
+# --- Output ----------------------------------------------------------------------
+
+func _surface_arrays(key: String) -> Array:
+	var s: Array = _surfaces[key]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = s[0]
+	arrays[Mesh.ARRAY_NORMAL] = s[1]
+	arrays[Mesh.ARRAY_TEX_UV] = s[2]
+	arrays[Mesh.ARRAY_COLOR] = s[3]
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arrays)
+	st.index()
+	st.generate_tangents()
+	return st.commit_to_arrays()
+
+
+## One ArrayMesh, one surface per material.
+func to_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for key in _surfaces:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _surface_arrays(key))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material(key))
+	return mesh
+
+
+## A MeshInstance3D per material under `parent`, and the collision shapes in
+## one StaticBody3D. Returns the mesh nodes.
+func build(parent: Node3D, label: String, shadows := true) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for key in _surfaces:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _surface_arrays(key))
+		mesh.surface_set_material(0, material(key))
+		var mi := MeshInstance3D.new()
+		mi.name = "%s_%s" % [label, key]
+		mi.mesh = mesh
+		mi.layers = MillInterior.LAYER
+		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+		if not shadows or key in ["glass", "glass_clear", "glass_broken", "bulb", "red_lamp", "dark"]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		out.append(mi)
+	if not _shapes.is_empty():
+		collide_body = StaticBody3D.new()
+		collide_body.name = label + "_collision"
+		collide_body.collision_layer = 1
+		for s in _shapes:
+			var cs := CollisionShape3D.new()
+			cs.shape = s[0]
+			cs.transform = s[1]
+			collide_body.add_child(cs)
+		parent.add_child(collide_body)
+	return out

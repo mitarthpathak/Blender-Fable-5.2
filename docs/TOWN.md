@@ -80,7 +80,8 @@ walked on. The brand and the prices are our own.
 **The Halden mill** is why the town exists and why it is emptying. It
 stands 70 to 110 m past the end of Mill Road: a long brick weaving shed
 under a sawtooth roof, a four-storey spinning block with a stair tower, a
-water tank and a 46 m stack. It cannot be reached. In fog it is a shape at
+water tank and a 46 m stack. Its middle loading dock is open and the whole
+mill can be walked inside (docs/MILL_INTERIOR.md). In fog it is a shape at
 the end of the street; in clear weather it is a building with rows of dark
 windows. The flyer on the poles ("What happens to the Halden mill?") is
 about it.
@@ -194,5 +195,6 @@ A failing lamp stands before the bend in the guardrail.
 
 The north gate opens into the receiving yard. One leaf is still chained.
 A fleet truck stands at the loading dock, and one upper pane catches light
-at night. The gatehouse and mill are closed shells. The nearby dock facade
+at night. The gatehouse is a closed shell; the middle dock door of the mill
+stands open, its shutter jammed halfway (docs/MILL_INTERIOR.md). The nearby dock facade
 is separate from the distant mass used for the Low fog silhouette.
