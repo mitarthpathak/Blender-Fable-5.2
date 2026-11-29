@@ -213,6 +213,8 @@ func toggle_controls() -> void:
 
 ## Every physics step with the player's position: a place card on entering a new place.
 func update_world(at: Vector3) -> void:
+	if GameFeel.is_test_run():
+		return                     # checks and screenshots move the camera, not the player
 	var place := ""
 	for p in PLACES:
 		if (p[1] as Rect2).has_point(Vector2(at.x, at.z)):
