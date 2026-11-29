@@ -24,6 +24,8 @@ var _title_box: Control
 var _pause_box: Control
 var _settings_box: Control
 var _controls_box: Control
+var dev: DevMode
+var _quality_row: HBoxContainer
 var _state := "none"                 # none, title, pause, settings, controls
 var _back_to := "pause"
 var _title_cam: Camera3D
@@ -73,6 +75,9 @@ func handle_pause() -> bool:
 			return true
 		"settings", "controls":
 			_show(_back_to)
+			return true
+		"dev":
+			dev_back()
 			return true
 		"title":
 			return true
@@ -139,6 +144,21 @@ func open_pause() -> void:
 	_click()
 
 
+## F10, or Esc > Dev Mode: the dev tools (dev_mode.gd), over the paused game.
+func open_dev() -> void:
+	if _state == "title":
+		return
+	if _state == "none":
+		open_pause()
+	dev.sync()
+	_show("dev")
+
+
+func dev_back() -> void:
+	_click()
+	_show("pause")
+
+
 func resume() -> void:
 	_show("none")
 	get_tree().paused = false
@@ -153,12 +173,17 @@ func _show(state: String) -> void:
 	_pause_box.visible = state == "pause"
 	_settings_box.visible = state == "settings"
 	_controls_box.visible = state == "controls"
-	_dim.visible = state in ["pause", "settings", "controls"] or (state == "settings" and _back_to == "title")
+	dev.visible = state == "dev"
+	_dim.visible = state in ["pause", "settings", "controls", "dev"]
 	if state == "settings" and _back_to == "title":
 		_dim.visible = false
 	var prompt: Control = feel.main.get("_prompt")
 	if prompt:
 		prompt.visible = state == "none"           # no "E open door" over a menu
+	if state == "settings" and _quality_row:
+		# F1 may have changed the quality since the page was made
+		for b in _quality_row.get_children():
+			(b as Button).set_pressed_no_signal((b as Button).text.to_lower() == feel.main.get("quality"))
 	var first := _first_button(_root)
 	if first and state != "none":
 		first.grab_focus.call_deferred()
@@ -296,8 +321,15 @@ func _build() -> void:
 		_click()
 		_back_to = "pause"
 		_show("controls"))
+	_button(_pause_box, "Dev Mode", func() -> void:
+		_click()
+		open_dev())
 	_button(_pause_box, "Quit", func() -> void: get_tree().quit())
 	_build_settings()
+	dev = DevMode.new()
+	dev.visible = false
+	_root.add_child(dev)
+	dev.setup(self)
 	_build_controls()
 
 
@@ -373,6 +405,7 @@ func _build_settings() -> void:
 	gl.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
 	grid.add_child(gl)
 	var q := HBoxContainer.new()
+	_quality_row = q
 	for level in ["low", "high"]:
 		var b := Button.new()
 		b.text = level.capitalize()
@@ -405,7 +438,7 @@ func _build_controls() -> void:
 	for row in [["", "Keyboard and mouse", "Gamepad"], ["Move", "W A S D", "Left stick"], ["Look", "Mouse", "Right stick"],
 			["Run", "Shift", "Left stick click"], ["Jump", "Space", "A"], ["Use, open, read", "E", "X"], ["Flashlight", "F", "Y"],
 			["First person", "V", "Back"], ["Aim / fire", "Right / left mouse", "LT / RT"], ["Objective", "Tab", "D-pad up"],
-			["Pause", "Esc", "Start"]]:
+			["Pause", "Esc", "Start"], ["Dev Mode", "F10", ""], ["Player to free camera", "F7", ""]]:
 		for i in 3:
 			var l := Label.new()
 			l.text = row[i]

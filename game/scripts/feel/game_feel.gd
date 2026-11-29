@@ -143,7 +143,7 @@ func _setup_input() -> void:
 		var esc := InputEventKey.new()
 		esc.physical_keycode = KEY_ESCAPE
 		InputMap.action_add_event("pause", esc)
-	for pair in [["objective", KEY_TAB], ["help", KEY_H]]:
+	for pair in [["objective", KEY_TAB], ["help", KEY_H], ["dev_mode", KEY_F10], ["dev_player_to_cam", KEY_F7]]:
 		if not InputMap.has_action(pair[0]):
 			InputMap.add_action(pair[0])
 			var e := InputEventKey.new()
@@ -183,7 +183,24 @@ func _input(event: InputEvent) -> void:
 		if menu.handle_pause():
 			get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("dev_mode") and not event.is_echo():
+		if menu.is_open() and menu.get("_state") == "dev":
+			menu.resume()
+		else:
+			menu.open_dev()
+		get_viewport().set_input_as_handled()
+		return
 	if menu.is_open():
+		# behind the title screen or a menu, the game's own keys do nothing: F6
+		# used to start the free camera under the title and wake the player up
+		for action in ["cycle_preset", "settings_panel", "free_camera", "toggle_view", "flashlight", "interact", "jump"]:
+			if InputMap.has_action(action) and event.is_action(action):
+				get_viewport().set_input_as_handled()
+				return
+		return
+	if event.is_action_pressed("dev_player_to_cam") and not event.is_echo():
+		menu.dev.player_to_free_camera()
+		get_viewport().set_input_as_handled()
 		return
 	# mouse look with the player's sensitivity and invert-Y; the free camera keeps its own
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player_has_control():
@@ -355,6 +372,8 @@ func _footsteps(delta: float) -> void:
 
 
 func _stamina(delta: float) -> void:
+	if menu.dev.infinite_stamina:
+		stamina = 1.0
 	var flat := Vector2(player.velocity.x, player.velocity.z).length()
 	var running := player.is_on_floor() and flat > CharacterRig.WALK_SPEED + 0.6 and Input.is_action_pressed("run")
 	if running:
@@ -535,6 +554,10 @@ func _shots() -> void:
 	await _wait(10)
 	await _snap(out, "settings")
 	menu.resume()
+	menu.open_dev()
+	await _wait(10)
+	await _snap(out, "dev_mode")
+	menu.resume()
 	hud.toggle_controls()
 	await _wait(10)
 	await _snap(out, "controls")
@@ -585,6 +608,37 @@ func _self_test() -> void:
 		var cam: Camera3D = player.get("camera")
 		print("TEST feel: a shot shakes the camera (%.2f) and flashes (%d), hit %s (from %s along %s): %s" % [
 			trauma, weapon.flash_count(), weapon.last_hit, cam.global_position, -cam.global_transform.basis.z, "PASS" if good else "FAIL"])
+	# Dev Mode: time and weather change at once, even paused; teleport works
+	var presets := main.get_node_or_null("LightingPresets")
+	menu.open_dev()
+	await get_tree().process_frame
+	menu.dev.set_time(10.0)
+	menu.dev.set_weather("clear")
+	var look: String = presets.call("look_id") if presets else ""
+	var dev_open := menu.is_open() and menu.dev.visible and get_tree().paused
+	menu.resume()
+	menu.dev.teleport(Vector3(1.78, 0.05, -0.95), 0.0)
+	for i in 5:
+		await get_tree().physics_frame
+	var near := player.global_position.distance_to(Vector3(1.78, 0.05, -0.95)) < 0.3
+	menu.dev.set_time(3.0)
+	menu.dev.set_weather("foggy")
+	good = dev_open and look == "1000_clear" and near
+	ok = ok and good
+	print("TEST feel: Dev Mode opens paused %s, time/weather -> %s, teleport %s: %s" % [dev_open, look, near, "PASS" if good else "FAIL"])
+	# behind a menu the free camera key does nothing
+	menu.open_pause()
+	var f6 := InputEventAction.new()
+	f6.action = "free_camera"
+	f6.pressed = true
+	Input.parse_input_event(f6)
+	await get_tree().process_frame
+	f6.pressed = false
+	Input.parse_input_event(f6)
+	good = presets == null or presets.get("free_camera") == null
+	ok = ok and good
+	print("TEST feel: F6 behind a menu is ignored: %s" % ("PASS" if good else "FAIL"))
+	menu.resume()
 	# the pause menu stops the game and starts it again
 	menu.open_pause()
 	await get_tree().process_frame
