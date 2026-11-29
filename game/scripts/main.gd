@@ -66,6 +66,7 @@ func _ready() -> void:
 	_spawn_player()
 	_load_quality()
 	LightingPresets.attach(self)    # time-of-day presets and brightness (F2, F4)
+	GameFeel.attach(self)           # title, pause menu, sound, camera feel, HUD (scripts/feel/)
 	print("house ready in %d ms: %d collision bodies, %d doors, %d lights" % [
 		Time.get_ticks_msec() - started, stats, _doors.size(), _lamp_lights.size() + 2])
 

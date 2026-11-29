@@ -49,6 +49,7 @@ var first_person := false        # V: the camera at the eyes instead of over the
 var _eye := Vector3(0.0, EYE_HEIGHT, 0.0)   # first-person camera, relative to the player (world axes)
 var _crosshair: Control
 var _ads := 0.0                  # first person: 0 at the ready, 1 looking through the sight
+var can_sprint := true          # false while out of breath (scripts/feel/game_feel.gd)
 
 
 func _ready() -> void:
@@ -238,7 +239,7 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var view := Basis(Vector3.UP, view_yaw())
 	var direction := (view * Vector3(input.x, 0.0, input.y)).normalized()
-	var speed := RUN_SPEED if Input.is_action_pressed("run") else WALK_SPEED
+	var speed := RUN_SPEED if Input.is_action_pressed("run") and can_sprint else WALK_SPEED
 	var target := direction * speed
 	velocity.x = move_toward(velocity.x, target.x, ACCELERATION * delta)
 	velocity.z = move_toward(velocity.z, target.z, ACCELERATION * delta)
