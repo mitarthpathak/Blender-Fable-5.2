@@ -180,7 +180,7 @@ func _build() -> void:
 	for row in [["W A S D", "move"], ["Shift", "run"], ["Space", "jump"], ["Mouse", "look"], ["E", "use, open, read"],
 			["F", "flashlight"], ["V", "first person / over the shoulder"], ["Right mouse", "aim"], ["Left mouse", "fire"],
 			["Tab", "objective"], ["Esc", "pause, settings"], ["F1", "graphics Low / High"], ["F2 / F4", "time of day / world"],
-			["F6", "free camera"], ["H", "hide this"]]:
+			["F6", "free camera"], ["F7", "player to free camera"], ["F10", "Dev Mode"], ["H", "hide this"]]:
 		var k := _label(row[0], 15)
 		k.add_theme_color_override("font_color", Color(0.95, 0.82, 0.55))
 		grid.add_child(k)
