@@ -48,6 +48,7 @@ func build() -> void:
 	mill_outside()
 	cars()
 	town_details()
+	PhysicsProps.attach(self)
 	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
 
 
