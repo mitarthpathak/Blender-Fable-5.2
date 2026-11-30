@@ -453,5 +453,133 @@ func open_mill_road() -> void:
 
 # --- 5. More of the town -------------------------------------------------------------------------
 
+## The streets came out clean: straight kerbs, empty gutters, bare slabs.
+## Gutters collect what a town sheds: weeds in the joint between kerb and road,
+## drifts of wet leaves, litter, standing water. Sidewalks crack and stain;
+## the asphalt gets more cracks and oil where cars stand; the lawns, leaves.
+const TOWN_AREA := Rect2(-34.0, -20.0, 76.0, 77.0)      # x, z: the town inside its edge walls
+
+
 func town_details() -> void:
-	pass
+	var kerbs := _kerb_segments()
+	stats["kerb_metres"] = int(kerbs.reduce(func(acc: float, k: Array) -> float: return acc + (k[1] - k[0]).length(), 0.0))
+	var weeds: Array = []
+	var grass: Array = []
+	for k: Array in kerbs:
+		var a: Vector3 = k[0]
+		var b: Vector3 = k[1]
+		var out: Vector3 = k[2]          # from the kerb face into the road
+		var along := (b - a).normalized()
+		var n := int((b - a).length() / 1.1)
+		if rng.randf() < fmod((b - a).length(), 1.1) / 1.1:     # short faces get their share
+			n += 1
+		for i in n:
+			var p := a.lerp(b, (i + rng.randf()) / maxf(n, 1))
+			var r := rng.randf()
+			if r < 0.34:                   # weeds in the joint
+				for j in rng.randi_range(1, 3):
+					weeds.append(plant(p + out * rng.randf_range(0.03, 0.12) + along * rng.randf_range(-0.3, 0.3), 0.8))
+				if rng.randf() < 0.6:
+					grass.append(plant(p + out * 0.1 + along * rng.randf_range(-0.4, 0.4), 0.7))
+			elif r < 0.50:                 # a drift of wet leaves against the kerb
+				decal("leaf_litter.png", p + out * 0.3, Vector3.DOWN, 0.7, rng.randf_range(1.0, 2.0), 0.4,
+					Color(0.85, 0.8, 0.75), along, 40.0)
+			elif r < 0.57:
+				decal("litter.png", p + out * 0.35, Vector3.DOWN, 0.6, 0.9, 0.4, Color(0.9, 0.9, 0.9), along, 34.0)
+			elif r < 0.62:                 # water standing in the gutter
+				decal("puddle.png", p + out * 0.35, Vector3.DOWN, 0.6, rng.randf_range(1.4, 2.6), 0.3,
+					Color(1, 1, 1, 0.85), along, 45.0)
+	scatter(_weed_mesh, weeds, "kerb_weeds")
+	scatter(_grass_mesh, grass, "kerb_grass")
+	# sidewalks, road and lawns: sample the town and dress what is found there
+	var counts := {"ground_sidewalks": 0, "ground_road": 0, "ground_lawns": 0}
+	for i in 900:
+		var x := rng.randf_range(TOWN_AREA.position.x, TOWN_AREA.end.x)
+		var z := rng.randf_range(TOWN_AREA.position.y, TOWN_AREA.end.y)
+		var hit := _surface(x, z)
+		if hit.is_empty() or not counts.has(hit[0]):
+			continue
+		var at := Vector3(x, hit[1], z)
+		var spin := Vector3(cos(rng.randf() * TAU), 0, sin(rng.randf() * TAU))
+		match hit[0]:
+			"ground_sidewalks":
+				if counts["ground_sidewalks"] >= 70:
+					continue
+				var r := rng.randf()
+				if r < 0.5:
+					decal("crack.png", at, Vector3.DOWN, rng.randf_range(0.8, 1.6), rng.randf_range(0.8, 1.6), 0.3,
+						Color(0.8, 0.8, 0.8), spin, 36.0)
+				elif r < 0.75:               # old stains on the slabs
+					decal("oil_stain.png", at, Vector3.DOWN, rng.randf_range(0.5, 1.0), rng.randf_range(0.5, 1.0), 0.3,
+						Color(0.55, 0.5, 0.45, 0.5), spin, 30.0)
+				else:
+					decal("leaf_litter.png", at, Vector3.DOWN, rng.randf_range(0.8, 1.5), rng.randf_range(0.8, 1.5), 0.3,
+						Color(0.85, 0.8, 0.75), spin, 36.0)
+			"ground_road":
+				if counts["ground_road"] >= 60:
+					continue
+				if rng.randf() < 0.6:
+					decal("crack.png", at, Vector3.DOWN, rng.randf_range(1.2, 2.6), rng.randf_range(1.2, 2.6), 0.3,
+						Color(0.75, 0.75, 0.75), spin, 50.0)
+				else:
+					decal("oil_stain.png", at, Vector3.DOWN, rng.randf_range(0.8, 1.6), rng.randf_range(1.0, 2.0), 0.3,
+						Color(0.6, 0.6, 0.6, 0.8), spin, 45.0)
+			"ground_lawns":
+				if counts["ground_lawns"] >= 60:
+					continue
+				decal("leaf_litter.png", at, Vector3.DOWN, rng.randf_range(1.2, 2.6), rng.randf_range(1.2, 2.6), 0.4,
+					Color(0.9, 0.85, 0.8), spin, 40.0)
+		counts[hit[0]] += 1
+	stats["town_spots"] = counts
+
+
+## Kerb lines from the sidewalk mesh: its near-vertical faces at kerb height.
+## Each entry is [start, end, out] at road level, out pointing into the road.
+func _kerb_segments() -> Array:
+	var side := town.get_node_or_null("ground_sidewalks") as MeshInstance3D
+	var segs: Array = []
+	if side == null:
+		return segs
+	for si in side.mesh.get_surface_count():
+		var arrays := side.mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t in range(0, idx.size(), 3):
+			var p: Array[Vector3] = [side.transform * v[idx[t]], side.transform * v[idx[t + 1]], side.transform * v[idx[t + 2]]]
+			var nrm := (p[1] - p[0]).cross(p[2] - p[0])
+			if nrm.length() < 1e-6:
+				continue
+			nrm = nrm.normalized()
+			if absf(nrm.y) > 0.3:
+				continue
+			# the bottom edge: the two lowest corners
+			p.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
+			var a := p[0]
+			var b := p[1]
+			if absf(a.y - b.y) > 0.05 or (b - a).length() < 0.15:
+				continue
+			var out := Vector3(nrm.x, 0, nrm.z).normalized()
+			# keep faces that face a road (not lawn edges): the road lies just outside
+			var mid := (a + b) * 0.5 + out * 0.4
+			var hit := _surface(mid.x, mid.z)
+			if hit.is_empty() or hit[0] != "ground_road":
+				out = -out
+				mid = (a + b) * 0.5 + out * 0.4
+				hit = _surface(mid.x, mid.z)
+				if hit.is_empty() or hit[0] != "ground_road":
+					continue
+			var y: float = hit[1]
+			segs.append([Vector3(a.x, y, a.z), Vector3(b.x, y, b.z), out])
+	return segs
+
+
+## What the ground is at (x, z): [mesh name, height], or [] off the map.
+func _surface(x: float, z: float) -> Array:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 10.0, z), Vector3(x, -20.0, z))
+	q.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return []
+	var body := hit["collider"] as Node
+	var owner_name := String(body.get_parent().name) if body.get_parent() else String(body.name)
+	return [owner_name, (hit["position"] as Vector3).y]
