@@ -93,6 +93,8 @@ func _ready() -> void:
 		_strip_house($House)
 		HouseLights.apply($House)
 	if has_node("Town"):
+		if not Engine.is_editor_hint():
+			WorldPass.add_mill_lamps($Town)     # two more lamps down the county road
 		_setup_lights($Town)
 	if Engine.is_editor_hint():
 		return

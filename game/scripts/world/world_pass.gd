@@ -38,6 +38,35 @@ static func attach(world_root: Node3D) -> WorldPass:
 	return w
 
 
+## The county road down to the mill had one lamp, a failing one, for 60 m, and
+## the gate stood in the dark. Two more heads go on the mill poles that had
+## none: the first pole past the town and the gate pole. Called by town.gd
+## before it sets up its lights, so they are street lights like the others
+## (sodium colour, shadows, halo, day and night from the presets).
+const MILL_LAMP_POLES := {"M9": "millpole_0", "M10": "millpole_4"}
+
+
+static func add_mill_lamps(town_node: Node3D) -> void:
+	var head := town_node.get_node_or_null("streetlamp_M8") as Node3D
+	var lamp := town_node.get_node_or_null("street_sodium_M8_flicker") as OmniLight3D
+	var pole8 := town_node.get_node_or_null("millpole_2") as Node3D
+	if head == null or lamp == null or pole8 == null:
+		return
+	for id: String in MILL_LAMP_POLES:
+		var pole := town_node.get_node_or_null(MILL_LAMP_POLES[id]) as Node3D
+		if pole == null:
+			continue
+		var shift := pole.position - pole8.position
+		var h := head.duplicate() as Node3D
+		h.name = "streetlamp_" + id
+		h.position = head.position + shift
+		town_node.add_child(h)
+		var l := lamp.duplicate() as OmniLight3D
+		l.name = "street_sodium_" + id
+		l.position = lamp.position + shift
+		town_node.add_child(l)
+
+
 func build() -> void:
 	if town == null:
 		return

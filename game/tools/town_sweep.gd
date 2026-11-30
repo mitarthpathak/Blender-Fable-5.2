@@ -1,11 +1,15 @@
 extends SceneTree
 ## Drop the player every 2 m over the whole town and see where it lands.
 ##
-##   godot --headless --path game --script res://tools/town_sweep.gd -- --world=town
+##   godot --headless --path game --script res://tools/town_sweep.gd -- --world=town --no-title
+##
+## (--no-title matters: the title screen pauses the world, and every drop then
+## hangs where it was put.)
 ##
 ## At each spot (outside the house footprints) the player is put 1.2 m up and
 ## left to fall for 1 s. It should end on the ground: road -0.53, lawn about
-## -0.45, sidewalk -0.40, a porch 0.0. Printed:
+## -0.45, sidewalk -0.40, a porch 0.0; down the county road the ground falls
+## 4.5 cm a metre to the mill yard at -3.19, and the drop height falls with it. Printed:
 ##   SWEEP FELL   x z  the player went below -0.8: a hole in the collision
 ##   SWEEP HIGH   x z  it stands above 0.25 m: on top of something (a car, a fence)
 ##   SWEEP AIR    x z  it is not on the floor after the fall
@@ -63,7 +67,7 @@ func _run() -> void:
 				if p.y < grade - (1.05 if y < -62 else 0.8):
 					fell += 1
 					print("SWEEP FELL   %6.1f %6.1f  ended at y %.2f" % [x, y, p.y])
-				elif p.y > 0.25:
+				elif p.y > grade + 0.25:
 					high += 1
 					var under := ""
 					for c in player.get_slide_collision_count():
