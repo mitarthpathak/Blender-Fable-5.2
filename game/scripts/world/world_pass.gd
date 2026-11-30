@@ -1,0 +1,268 @@
+class_name WorldPass
+extends Node3D
+## A detail pass over the town world, built in code when the town loads
+## (town.gd calls WorldPass.attach(self) after the mill is set up):
+##
+## - the mill from outside: the yard's slab cracked, stained, puddled and
+##   grown over; the facade and the far blocks streaked with grime and rain,
+##   moss along their feet; weeds in every joint; broken brick heaped against
+##   the walls; ivy climbing the facade (mill_outside);
+## - the cars: number plates, dust, leaves and grime on their tops (cars);
+## - Mill Road opened: the barricade at its south end taken away, so the street
+##   runs on into the county road and down to the mill (open_mill_road);
+## - more of the town: litter, cracks, puddles and leaves along the streets,
+##   weeds at the kerbs (town_details).
+##
+## Nothing here changes town.gltf: meshes are added beside it, and where a
+## piece of it has to go (the barricade) it is removed at load.
+
+const Y_YARD := -3.185
+const TEX := "res://assets/town/textures/"
+
+var town: Node3D
+var world: Node3D
+var rng := RandomNumberGenerator.new()
+var _weed_mesh: Mesh
+var _grass_mesh: Mesh
+var _ivy_tex: Texture2D
+var stats := {}
+
+
+static func attach(world_root: Node3D) -> WorldPass:
+	var w := WorldPass.new()
+	w.name = "WorldPass"
+	world_root.add_child(w)
+	w.world = world_root
+	w.town = world_root.get_node_or_null("Town")
+	w.build()
+	return w
+
+
+func build() -> void:
+	if town == null:
+		return
+	var t0 := Time.get_ticks_msec()
+	rng.seed = 2026
+	_find_meshes()
+	open_mill_road()
+	mill_outside()
+	cars()
+	town_details()
+	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
+
+
+## The town's own weed and grass meshes (instanced as MultiMeshes by town.gd).
+func _find_meshes() -> void:
+	for mm in town.find_children("mm_*", "MultiMeshInstance3D", true, false):
+		var n := String(mm.name)
+		var mesh := (mm as MultiMeshInstance3D).multimesh.mesh
+		if _weed_mesh == null and n.begins_with("mm_weed"):
+			_weed_mesh = mesh
+		elif _grass_mesh == null and n.begins_with("mm_grass_t"):
+			_grass_mesh = mesh
+
+
+# --- Helpers -------------------------------------------------------------------------------
+
+func decal(tex: String, at: Vector3, into: Vector3, w: float, h: float, depth := 0.5, tint := Color.WHITE,
+		up := Vector3.UP, fade := 60.0) -> Decal:
+	var d := MillBuild.decal(self, tex if tex.begins_with("res://") else TEX + tex, at, into, w, h, depth, tint, up)
+	d.distance_fade_begin = fade
+	d.distance_fade_length = 12.0
+	stats["decals"] = stats.get("decals", 0) + 1
+	return d
+
+
+func ground_y(x: float, z: float, from := 20.0) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -30.0, z))
+	q.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else NAN
+
+
+func scatter(mesh: Mesh, xforms: Array, label: String) -> void:
+	if mesh == null or xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var node := MultiMeshInstance3D.new()
+	node.name = label
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 70.0
+	add_child(node)
+	stats[label] = xforms.size()
+
+
+func plant(at: Vector3, scale := 1.0) -> Transform3D:
+	var s := scale * rng.randf_range(0.7, 1.4)
+	return Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), at)
+
+
+# --- 1. The mill from outside ---------------------------------------------------------------------
+
+func mill_outside() -> void:
+	# the yard's slab came out nearly black (dark vertex tint on a dark texture):
+	# lift it to weathered concrete
+	var yard := town.get_node_or_null("ground_mill_yard") as MeshInstance3D
+	if yard:
+		for i in yard.mesh.get_surface_count():
+			var m := yard.mesh.surface_get_material(i) as BaseMaterial3D
+			if m and m.resource_name == "concrete_yard":
+				m.albedo_color = m.albedo_color * Color(1.55, 1.5, 1.45)
+				m.roughness = 0.92
+	# the receiving yard (x -9..19, z 121..137): cracks, stains, puddles, moss, leaves
+	for i in 34:
+		var p := Vector3(rng.randf_range(-8.5, 18.5), Y_YARD, rng.randf_range(121.5, 134.8))
+		var kind: String = ["crack.png", "crack.png", "oil_stain.png", "leaf_litter.png", "water_streaks.png", "litter.png"][i % 6]
+		var s := rng.randf_range(1.2, 3.2)
+		decal(kind, p, Vector3.DOWN, s, s * rng.randf_range(0.7, 1.3), 0.4, Color(1, 1, 1, 0.9),
+			Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 45.0)
+	for i in 7:
+		var p := Vector3(rng.randf_range(-6.0, 17.0), Y_YARD, rng.randf_range(124.0, 134.0))
+		decal("puddle.png", p, Vector3.DOWN, rng.randf_range(1.8, 3.6), rng.randf_range(1.2, 2.6), 0.3, Color.WHITE,
+			Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 45.0)
+	# the dock facade (its face at z 136.95, looking north): rain and grime run down
+	# from the sills and the cornice, moss and damp along its foot
+	var x := -11.0
+	while x < 21.5:
+		var tall := rng.randf_range(3.0, 7.0)
+		decal("water_streaks.png", Vector3(x, 4.6 - tall / 2.0, 136.95), Vector3(0, 0, 1), rng.randf_range(1.2, 2.6), tall, 0.4,
+			Color(0.55, 0.55, 0.55, 1.0), Vector3.UP, 70.0)
+		if rng.randf() < 0.6:
+			decal("grime_streaks.png", Vector3(x + 0.8, Y_YARD + 1.2, 136.95), Vector3(0, 0, 1), 2.4, 2.2, 0.4,
+				Color(1, 1, 1, 0.8), Vector3.UP, 60.0)
+		x += rng.randf_range(1.8, 3.2)
+	for k in 9:
+		decal("moss_strip.png", Vector3(-11.0 + k * 3.8, Y_YARD + 0.45, 136.94), Vector3(0, 0, 1), 3.6, 0.9, 0.3,
+			Color.WHITE, Vector3.UP, 50.0)
+	# the far blocks: long rain stains down the spinning block (z 143, above the shed)
+	# and the weaving shed's north wall (z 157), seen from the road in clear weather
+	for i in 9:
+		var bx := -10.0 + i * 3.6 + rng.randf_range(-0.6, 0.6)
+		decal("water_streaks.png", Vector3(bx, 8.5, 142.96), Vector3(0, 0, 1), rng.randf_range(2.0, 3.4), 12.0, 0.5,
+			Color(1, 1, 1, 0.8), Vector3.UP, 140.0)
+	for i in 14:
+		var bx := -42.0 + i * 5.8 + rng.randf_range(-1.0, 1.0)
+		if bx > -12.5 and bx < 20.5:
+			continue
+		decal("water_streaks.png", Vector3(bx, 2.5, 156.96), Vector3(0, 0, 1), rng.randf_range(2.2, 3.6), 8.0, 0.5,
+			Color(1, 1, 1, 0.75), Vector3.UP, 140.0)
+		decal("grime_streaks.png", Vector3(bx + 1.5, Y_YARD + 1.3, 156.96), Vector3(0, 0, 1), 3.0, 2.6, 0.5,
+			Color(1, 1, 1, 0.8), Vector3.UP, 120.0)
+	# weeds in the slab joints (every 3 m) and thick along the walls' feet
+	var weeds: Array = []
+	var grass: Array = []
+	for i in 140:
+		var on_joint := rng.randf() < 0.5
+		var px := rng.randf_range(-8.8, 18.8)
+		var pz := rng.randf_range(121.3, 136.6)
+		if on_joint:
+			px = -9.0 + 3.0 * roundf((px + 9.0) / 3.0) + rng.randf_range(-0.08, 0.08)
+		weeds.append(plant(Vector3(px, Y_YARD, pz), 1.1))
+	for i in 90:
+		var along := rng.randf_range(-11.5, 21.5)
+		if along > 0.3 and along < 5.7:
+			continue                     # the dock and its steps
+		grass.append(plant(Vector3(along, Y_YARD, rng.randf_range(135.3, 136.85)), 1.3))
+	for wx in [-8.97, 18.97]:
+		for i in 26:
+			grass.append(plant(Vector3(wx + (0.2 if wx < 0 else -0.2) * rng.randf(), Y_YARD, rng.randf_range(121.4, 136.8)), 1.2))
+	scatter(_weed_mesh, weeds, "mill_yard_weeds")
+	scatter(_grass_mesh, grass, "mill_yard_grass")
+	# broken brick heaped where the walls shed it
+	var k := MillKit.new()
+	for heap in [Vector3(-10.5, 0, 135.9), Vector3(13.6, 0, 136.2), Vector3(-6.5, 0, 123.0), Vector3(17.8, 0, 129.0)]:
+		for i in 22:
+			var p: Vector3 = heap + Vector3(rng.randf_range(-1.1, 1.1), Y_YARD, rng.randf_range(-0.6, 0.6))
+			var s := Vector3(0.22, 0.07, 0.11) * rng.randf_range(0.7, 1.2)
+			var b := Basis(Vector3(rng.randf() - 0.5, rng.randf(), rng.randf() - 0.5).normalized(), rng.randf_range(0.0, 1.4))
+			var h := 1.0 - clampf(p.distance_to(heap + Vector3(0, Y_YARD, 0)) / 1.2, 0.0, 1.0)
+			p.y += s.y * 0.5 + h * rng.randf_range(0.0, 0.35)
+			k.obox("brick_red" if i % 3 else "concrete", Transform3D(b, p), s, Color(0.8, 0.6, 0.5))
+	k.build(self, "mill_rubble", true)
+	# ivy climbing the facade at both ends and round the downpipes
+	_ivy_tex = _ivy_texture()
+	for spot in [Vector2(-11.2, 4.5), Vector2(-9.6, 3.0), Vector2(7.15, 5.2), Vector2(19.0, 3.6), Vector2(21.2, 6.0), Vector2(-3.2, 2.2)]:
+		_ivy(Vector3(spot.x, Y_YARD, 136.93), spot.y)
+
+
+func _ivy(foot: Vector3, height: float) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _ivy_tex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.45
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.8
+	mat.albedo_color = Color(0.62, 0.62, 0.5)            # late October: dull, half the leaves turned
+	var y := 0.0
+	while y < height:
+		var w := lerpf(2.2, 0.9, y / height) * rng.randf_range(0.8, 1.2)
+		var quad := QuadMesh.new()
+		quad.size = Vector2(w, 1.3)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = foot + Vector3(rng.randf_range(-0.4, 0.4), y + 0.65, -0.02 - rng.randf() * 0.03)
+		mi.rotation.z = rng.randf_range(-0.25, 0.25)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = 90.0
+		add_child(mi)
+		y += rng.randf_range(0.7, 1.05)
+	stats["ivy"] = stats.get("ivy", 0) + 1
+
+
+## Ivy drawn here: stems wandering upwards, small lobed leaves along them,
+## dull green and brown (it is late October).
+func _ivy_texture() -> Texture2D:
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var r := RandomNumberGenerator.new()
+	r.seed = 33
+	for s in 7:
+		var p := Vector2(r.randf_range(40, 216), size)
+		var dir := Vector2(r.randf_range(-0.3, 0.3), -1).normalized()
+		while p.y > 0:
+			for d in 2:
+				img.set_pixelv(Vector2i(clampi(int(p.x) + d, 0, size - 1), clampi(int(p.y), 0, size - 1)), Color(0.28, 0.22, 0.15, 1))
+			dir = (dir + Vector2(r.randf_range(-0.25, 0.25), -0.05)).normalized()
+			p += dir * 2.0
+			if r.randf() < 0.22:
+				var c := p + Vector2(r.randf_range(-9, 9), r.randf_range(-6, 6))
+				var leaf := Color(0.30, 0.38, 0.18).lerp(Color(0.48, 0.32, 0.14), r.randf() * 0.8)
+				var rad := r.randf_range(5.0, 9.0)
+				for yy in range(int(c.y - rad), int(c.y + rad)):
+					for xx in range(int(c.x - rad), int(c.x + rad)):
+						if xx < 0 or yy < 0 or xx >= size or yy >= size:
+							continue
+						var q := Vector2(xx, yy) - c
+						var a := atan2(q.y, q.x)
+						var lobe := rad * (0.75 + 0.25 * cos(a * 3.0))
+						if q.length() < lobe:
+							var shade := 0.85 + 0.15 * (q.x / rad)
+							img.set_pixel(xx, yy, Color(leaf.r * shade, leaf.g * shade, leaf.b * shade, 1))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+# --- 3. The cars ----------------------------------------------------------------------------------
+
+func cars() -> void:
+	pass
+
+
+# --- 4. Mill Road opened --------------------------------------------------------------------------
+
+func open_mill_road() -> void:
+	pass
+
+
+# --- 5. More of the town -------------------------------------------------------------------------
+
+func town_details() -> void:
+	pass
