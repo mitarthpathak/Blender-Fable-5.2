@@ -109,6 +109,10 @@ func setup(feel_menu: FeelMenu) -> void:
 			fps.visible = on))
 	row.add_child(_check("Hide HUD", false, func(on: bool) -> void:
 		feel.hud.visible = not on))
+	var gfx := feel.main.get_node_or_null("GraphicsExtras")
+	if gfx and gfx.get("post"):
+		row.add_child(_check("Post-processing", (gfx.post as Control).visible, func(on: bool) -> void:
+			(gfx.post as Control).visible = on))
 	row = _row(grid, "View")
 	for v in VIEWS:
 		row.add_child(_small(v[0], func() -> void: get_viewport().debug_draw = v[1]))

@@ -105,6 +105,7 @@ func _make_post() -> void:
 	_post_mat.shader = load("res://scripts/graphics/post_fx.gdshader")
 	post.material = _post_mat
 	layer.add_child(post)
+	post.visible = not "--no-post" in OS.get_cmdline_user_args()
 
 
 # --- The flashlight ----------------------------------------------------------------------------
@@ -490,12 +491,10 @@ func _apply_quality(q: String) -> void:
 		RenderingServer.environment_set_volumetric_fog_volume_size(96, 96)
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, true, 0.5, 2, 50.0, 300.0)
 		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50.0, 300.0)
-		RenderingServer.environment_set_ssr_roughness_quality(RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_HIGH)
 	else:
 		RenderingServer.environment_set_volumetric_fog_volume_size(64, 64)
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
 		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
-		RenderingServer.environment_set_ssr_roughness_quality(RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_LOW)
 
 
 ## High: the far street softens a little; aiming down the sight in first

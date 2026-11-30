@@ -97,6 +97,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	var town: Node3D = $Town
+	_make_house_fills()
 	var stats := _setup_town(town)
 	_add_view_cameras()
 	_make_halos()
@@ -203,10 +204,47 @@ func _setup_lights(town: Node) -> void:
 			lamp.light_bake_mode = Light3D.BAKE_DYNAMIC
 
 
+## Moonlight bounced round the house's rooms, as world.tscn has for the house
+## world (world.gd). The town scene had none, so on High (SDFGI reads no sky
+## out here) the rooms away from a lamp, the landing above all, went black.
+## Position, energy, reach.
+const HOUSE_FILLS := {
+	"FillBedroom": [Vector3(5.1, 4.95, -1.7), 0.3, 4.2], "FillBathroom": [Vector3(5.0, 4.95, -6.3), 0.22, 3.4],
+	"FillLiving": [Vector3(4.6, 1.95, -2.3), 0.16, 3.6], "FillKitchen": [Vector3(4.4, 1.95, -6.4), 0.14, 3.2],
+	"FillLanding": [Vector3(1.2, 5.0, -4.2), 0.2, 4.6], "FillUtility": [Vector3(3.37, 4.95, -5.32), 0.12, 2.4],
+}
+var _fills := {}                     # OmniLight3D -> its full energy
+
+
+func _make_house_fills() -> void:
+	for n in HOUSE_FILLS:
+		var f: Array = HOUSE_FILLS[n]
+		var l := OmniLight3D.new()
+		l.name = n
+		l.position = f[0]
+		l.light_color = Color(0.5, 0.64, 1.0)
+		l.light_energy = 0.0          # set every frame below; never a "lamp" to the presets
+		l.light_specular = 0.0
+		l.light_bake_mode = Light3D.BAKE_DISABLED
+		l.shadow_enabled = false
+		l.omni_range = f[2]
+		l.omni_attenuation = 0.8
+		l.add_to_group("night_fill")
+		add_child(l)
+		_fills[l] = f[1]
+
+
+func _update_fills() -> void:
+	var level := 1.0 if _quality == "high" else 0.25
+	for l in _fills:
+		(l as Light3D).light_energy = _fills[l] * level * float((l as Node).get_meta("preset_scale", 1.0))
+
+
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	_time += delta
+	_update_fills()
 	for i in _flicker.size():
 		# A failing lamp: long steady stretches, buzzing dips, the odd blackout.
 		var lamp := _flicker[i]

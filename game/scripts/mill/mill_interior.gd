@@ -775,6 +775,10 @@ func _process(delta: float) -> void:
 		_drone.volume_db = move_toward(_drone.volume_db, -8.0 if zone == "deep" else -16.0, delta * 20.0)
 		_dust.global_position = cam.global_position
 		_update_flickers()
+		_sky_timer -= delta
+		if _sky_timer <= 0.0:
+			_sky_timer = 0.25
+			_follow_sky()
 		for s in swingers:
 			s.rotation.x = sin(_time * 0.41) * 0.035
 			s.rotation.z = sin(_time * 0.29 + 1.0) * 0.025
@@ -836,7 +840,8 @@ func _apply_quality(q: String) -> void:
 	_env.sdfgi_enabled = high and src != null and src.sdfgi_enabled
 	_env.ssr_enabled = high
 	_env.ssil_enabled = high
-	_env.tonemap_exposure = 1.6 if high else 1.5
+	_base_exposure = 1.6 if high else 1.5
+	_sky_timer = 0.0
 	for s in _shafts:
 		s.visible = not high
 	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -845,6 +850,34 @@ func _apply_quality(q: String) -> void:
 		var l := f["light"] as Light3D
 		if l is OmniLight3D and f["kind"] in ["bulb", "lamp"]:
 			l.shadow_enabled = high
+
+
+var _base_exposure := 1.6
+var _sky_timer := 0.0
+
+
+## The light through the roof follows the time of day outside: cold moonlight
+## at night, grey daylight on an overcast day, warm low sun at dawn and dusk.
+## The ambient, the glow of the roof glass and the exposure (with the World
+## menu's brightness) follow too. Before, it was moonlight at any hour.
+func _follow_sky() -> void:
+	var presets := main.get_node_or_null("LightingPresets") if main else null
+	if presets == null:
+		_env.tonemap_exposure = _base_exposure
+		return
+	var p: LightingPreset = presets.call("preset")
+	var day := clampf(p.sky_sun_disc * 1.4, 0.0, 1.0)
+	var night_key := Color(0.55, 0.66, 1.0)
+	_moon.light_color = night_key.lerp(p.key_color, day)
+	_moon.light_energy = lerpf(1.8, clampf(p.key_energy * 2.0, 1.2, 3.4), day)
+	_env.ambient_light_color = Color(0.13, 0.15, 0.2).lerp(p.ambient_color, day)
+	_env.ambient_light_energy = lerpf(0.24, 0.55, day)
+	_env.background_color = Color(0.008, 0.01, 0.014).lerp(p.sky_horizon_color * 0.35, day)
+	_env.fog_light_color = Color(0.045, 0.05, 0.06).lerp(p.outdoor_distance_fog_color * 0.45, day)
+	_env.tonemap_exposure = _base_exposure * lerpf(1.0, 0.85, day) * float(presets.get("brightness"))
+	var glass := MillKit.material("glass") as StandardMaterial3D
+	glass.emission = Color(0.10, 0.13, 0.18).lerp(Color(0.55, 0.56, 0.54), day)
+	glass.emission_energy_multiplier = lerpf(0.55, 1.1, day)
 
 
 func _update_flickers() -> void:

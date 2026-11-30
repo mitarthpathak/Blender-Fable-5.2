@@ -561,6 +561,9 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		var scale := p.window_glow_scale
 		if mname.contains("sodium") or mname.contains("tube_on"):
 			scale = p.street_energy_scale if p.street_lights_on else 0.0
+		elif mname.contains("bulb_on") or mname.contains("lampshade_lit"):
+			# the house's lamp bulbs and shades: off by day with their lamps (they glowed on regardless)
+			scale = p.lamp_energy_scale
 		(mat as BaseMaterial3D).emission_energy_multiplier = _emissive_base[mat] * scale
 
 	for arg in OS.get_cmdline_user_args():
@@ -589,7 +592,8 @@ func _capture_base() -> void:
 			var mat := mi.get_active_material(s)
 			if mat is BaseMaterial3D and (mat as BaseMaterial3D).emission_enabled:
 				var n := mat.resource_name
-				if n.contains("sodium") or n.contains("window_lit") or n.contains("tube_on"):
+				if n.contains("sodium") or n.contains("window_lit") or n.contains("tube_on") \
+						or n.contains("bulb_on") or n.contains("lampshade_lit"):
 					_emissive_base[mat] = (mat as BaseMaterial3D).emission_energy_multiplier
 
 
