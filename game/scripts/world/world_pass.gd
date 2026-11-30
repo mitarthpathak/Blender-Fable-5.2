@@ -254,7 +254,67 @@ func _ivy_texture() -> Texture2D:
 # --- 3. The cars ----------------------------------------------------------------------------------
 
 func cars() -> void:
-	pass
+	var paint_done := {}
+	for car in town.get_children():
+		if not (car is MeshInstance3D and String(car.name).begins_with("car_")):
+			continue
+		var mi := car as MeshInstance3D
+		var t := mi.global_transform if mi.is_inside_tree() else mi.transform
+		var box := mi.get_aabb()
+		var along := t.basis.x.normalized()                  # the car's length
+		var side := t.basis.z.normalized()
+		var top := t.origin.y + box.end.y
+		var centre := t * box.get_center()
+		var length := box.size.x
+		var width := box.size.z
+		# real paint has a clear coat over it, dulled by years outside
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if m and m.resource_name == "car_paint" and not paint_done.has(m):
+				paint_done[m] = true
+				m.clearcoat_enabled = true
+				m.clearcoat = 0.35
+				m.clearcoat_roughness = 0.45
+		# dust over the roof, hood and trunk, and wet leaves caught on them
+		var d := decal("res://assets/town/textures/park_dirt_diff_2k.jpg", Vector3(centre.x, top - 0.5, centre.z), Vector3.DOWN,
+			width + 0.2, length + 0.2, 1.3, Color(0.85, 0.8, 0.72), along, 50.0)
+		d.albedo_mix = 0.32
+		d.normal_fade = 0.55
+		for k in 2:
+			var off := along * rng.randf_range(-length * 0.3, length * 0.3) + side * rng.randf_range(-0.3, 0.3)
+			var leaves := decal("leaf_litter.png", Vector3(centre.x, top - 0.4, centre.z) + off, Vector3.DOWN,
+				rng.randf_range(0.9, 1.5), rng.randf_range(1.0, 1.8), 1.0, Color.WHITE, along.rotated(Vector3.UP, rng.randf() * TAU), 40.0)
+			leaves.normal_fade = 0.6
+		# road grime and rust run along both sides, low down
+		for sgn: float in [-1.0, 1.0]:
+			var face := centre + side * (width * 0.5 * sgn) + Vector3(0, -box.size.y * 0.15, 0)
+			var g := decal("grime_streaks.png", face, -side * sgn, length * 0.95, box.size.y * 0.55, 0.6, Color(0.7, 0.62, 0.55, 0.9), Vector3.UP, 40.0)
+			g.normal_fade = 0.3
+		stats["cars"] = stats.get("cars", 0) + 1
+		# glass on the ground round the crashed ones
+		if String(car.name) in ["car_crashed", "car_west"]:
+			for k in 3:
+				var p := t.origin + along * rng.randf_range(-length * 0.6, length * 0.6) + side * rng.randf_range(-1.6, 1.6)
+				decal("glass_shards.png", Vector3(p.x, t.origin.y, p.z), Vector3.DOWN, 1.4, 1.4, 0.4, Color.WHITE,
+					Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 30.0)
+		# the wagon: a tarp bundle roped to its roof rack
+		if String(car.name) == "car_wagon":
+			var k := MillKit.new()
+			var roof := Transform3D(t.basis.orthonormalized(), t.origin + Vector3(0, box.end.y + 0.12, 0))
+			k.merge(_tarp_bundle(), roof)
+			k.build(self, "wagon_load", true)
+
+
+func _tarp_bundle() -> MillKit:
+	var k := MillKit.new()
+	k.cylinder("fabric", Vector3(-0.9, 0.16, 0.0), Vector3(1.7, 0, 0), 0.17, 12, Color(0.32, 0.38, 0.3))
+	k.cylinder("fabric", Vector3(-0.7, 0.14, 0.42), Vector3(1.2, 0, 0), 0.13, 10, Color(0.4, 0.36, 0.3))
+	k.box("plywood", Vector3(0.05, 0.0, -0.55), Vector3(0.6, 0.32, -0.2), Color(0.6, 0.5, 0.38))
+	for x in [-0.55, 0.0, 0.5]:
+		k.rod("rubber", Vector3(x, 0.34, -0.7), Vector3(x, 0.34, 0.7), 0.012, 4, Color(0.7, 0.6, 0.3))
+		k.rod("rubber", Vector3(x, 0.34, -0.7), Vector3(x, -0.05, -0.75), 0.012, 4, Color(0.7, 0.6, 0.3))
+		k.rod("rubber", Vector3(x, 0.34, 0.7), Vector3(x, -0.05, 0.75), 0.012, 4, Color(0.7, 0.6, 0.3))
+	return k
 
 
 # --- 4. Mill Road opened --------------------------------------------------------------------------
