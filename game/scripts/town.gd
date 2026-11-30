@@ -643,6 +643,25 @@ func _walk(player: CharacterBody3D, yaw: float, seconds: float, stop: Callable =
 		await get_tree().physics_frame
 
 
+## Walks towards a point on the ground (x and z only), turning to it as it goes.
+## True once within half a metre, false if the time runs out first.
+func _walk_to(player: CharacterBody3D, target: Vector3, seconds: float) -> bool:
+	Input.action_press("move_forward")
+	var arrived := false
+	for i in int(seconds * 60.0):
+		var d := target - player.global_position
+		d.y = 0.0
+		if d.length() < 0.5:
+			arrived = true
+			break
+		player.face(atan2(-d.x, -d.z))
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	for i in 10:
+		await get_tree().physics_frame
+	return arrived
+
+
 ## What the player runs into if it keeps walking forward: a name for test output.
 func _blocker(player: CharacterBody3D) -> String:
 	Input.action_press("move_forward")
@@ -695,8 +714,21 @@ func _self_test() -> void:
 	await _walk(player, south, 32.0, func() -> bool: return player.global_position.z >= 56.5)
 	var mill_stop := player.global_position.z
 	var mill_blocker: String = await _blocker(player)
-	print("TEST Mill Road: stopped at z=%.1f against %s (the crashed pickup's side is at about 52.4 on this line, the barriers at 55.8)" % [
-		mill_stop, mill_blocker])
+	print("TEST Mill Road open to the county road: walked to z=%.1f, blocked by %s (want 56.5 and nothing): %s" % [
+		mill_stop, mill_blocker, "PASS" if mill_stop >= 56.4 and mill_blocker == "nothing" else "FAIL"])
+	# On down the road, all the way to the mill: through where the barricade was,
+	# down the county road, through the north gate (both leaves open) into the yard.
+	# The mill's dispatch pickup is parked on the county road at x 0.2..3.9,
+	# z 97..103, so keep to the east lane past it, then turn in at the gate.
+	player.global_position = Vector3(2.6, -0.5, 50.0)
+	for leg: Vector3 in [Vector3(2.6, 0, 58.0), Vector3(6.2, 0, 70.0), Vector3(6.2, 0, 108.0), Vector3(2.5, 0, 116.0), Vector3(2.5, 0, 126.5)]:
+		if not await _walk_to(player, leg, 30.0):
+			break
+	var reached := player.global_position
+	print("TEST Mill Road to the mill yard on foot: reached z=%.1f y=%.2f (yard is z 121..137, y -3.19): %s" % [
+		reached.z, reached.y, "PASS" if reached.z >= 125.5 and absf(reached.y + 3.19) < 0.3 else "FAIL"])
+	if reached.z < 125.5:
+		print("TEST   blocked by %s" % await _blocker(player))
 	# Up a curb from the road onto the sidewalk.
 	player.global_position = Vector3(10.0, -0.5, 13.0)
 	await _walk(player, 0.0, 3.5)
