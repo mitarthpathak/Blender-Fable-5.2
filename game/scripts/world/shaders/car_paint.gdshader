@@ -15,7 +15,7 @@ uniform sampler2D rust_nrm : hint_normal, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D noise_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D drops_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rust_photo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;  // gen/car_rust.png
-uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; // gen/grime_mask.png
+uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap, repeat_enable;   // gen/grime_mask.png (same sampler as noise_tex: both go through tri_noise)
 uniform float wetness : hint_range(0.0, 1.0) = 0.6;
 
 instance uniform float ground_y = 0.0;    // the road under the car (world y)
