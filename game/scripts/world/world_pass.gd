@@ -75,6 +75,7 @@ func build() -> void:
 	_find_meshes()
 	open_mill_road()
 	mill_outside()
+	mill_lights()
 	cars()
 	town_details()
 	PhysicsProps.attach(self)
@@ -394,6 +395,91 @@ func _tarp_bundle() -> MillKit:
 		k.rod("rubber", Vector3(x, 0.34, -0.7), Vector3(x, -0.05, -0.75), 0.012, 4, Color(0.7, 0.6, 0.3))
 		k.rod("rubber", Vector3(x, 0.34, 0.7), Vector3(x, -0.05, 0.75), 0.012, 4, Color(0.7, 0.6, 0.3))
 	return k
+
+
+## At night the receiving facade was a black wall: nothing on the mill was lit.
+## Two old mercury wall packs over the dock, cold green-white against the
+## sodium of the road, one of them failing. Named as street lights, so the
+## presets switch them with the others (off by day).
+const WALL_PACKS := [Vector3(-1.3, 1.95, 136.78), Vector3(7.3, 1.95, 136.78)]
+const MERCURY := Color(0.78, 0.96, 0.9)
+
+
+func mill_lights() -> void:
+	var housing := BoxMesh.new()
+	housing.size = Vector3(0.44, 0.3, 0.26)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.16, 0.16, 0.15)
+	metal.metallic = 0.6
+	metal.roughness = 0.55
+	housing.material = metal
+	var lens := BoxMesh.new()
+	lens.size = Vector3(0.34, 0.04, 0.18)
+	var glow := StandardMaterial3D.new()
+	glow.resource_name = "tube_on_wallpack"      # the presets dim it with the street lights
+	glow.albedo_color = MERCURY
+	glow.emission_enabled = true
+	glow.emission = MERCURY
+	glow.emission_energy_multiplier = 3.0
+	lens.material = glow
+	for i in WALL_PACKS.size():
+		var at: Vector3 = WALL_PACKS[i]
+		var box := MeshInstance3D.new()
+		box.mesh = housing
+		box.position = at
+		add_child(box)
+		var l := MeshInstance3D.new()
+		l.mesh = lens
+		l.position = at + Vector3(0, -0.16, -0.02)
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(l)
+		var spot := SpotLight3D.new()
+		spot.name = "street_wallpack_%d%s" % [i, "_flicker" if i == 1 else ""]
+		var from := at + Vector3(0, -0.2, -0.15)
+		spot.transform = Transform3D.IDENTITY.looking_at(Vector3(at.x, Y_YARD, 131.0) - from, Vector3.UP)
+		spot.position = from
+		spot.light_color = MERCURY
+		spot.light_energy = 7.0 if i == 0 else 4.0
+		spot.spot_range = 15.0
+		spot.spot_angle = 62.0
+		spot.spot_attenuation = 1.1
+		spot.spot_angle_attenuation = 0.8
+		spot.light_volumetric_fog_energy = 2.0
+		spot.shadow_enabled = i == 0
+		spot.shadow_bias = 0.05
+		spot.distance_fade_enabled = true
+		spot.distance_fade_begin = 60.0
+		spot.distance_fade_length = 12.0
+		spot.light_bake_mode = Light3D.BAKE_DISABLED
+		add_child(spot)
+		if i == 1:
+			_failing = spot
+			_failing_lens = l
+	# a weak fill so the dock wall itself is not black between the pools
+	var fill := MillBuild.omni(self, Vector3(3.0, 0.5, 134.5), MERCURY, 0.6, 9.0)
+	fill.name = "street_wallpack_fill"
+	fill.light_specular = 0.2
+
+
+var _failing: SpotLight3D
+var _failing_lens: MeshInstance3D
+var _t := 0.0
+
+
+## The failing wall pack: steady, then a stutter, now and then dark for a moment.
+func _process(delta: float) -> void:
+	if _failing == null:
+		return
+	_t += delta
+	var base: float = _failing.get_meta("preset_energy", 4.0)
+	var phase := fmod(_t, 7.3)
+	var level := 1.0
+	if phase > 6.2:
+		level = 0.15 if fmod(_t * 13.0, 1.0) < 0.45 else 0.9
+	elif phase > 5.9:
+		level = 0.0
+	_failing.light_energy = base * level
+	_failing_lens.transparency = 0.0 if level > 0.5 else 0.7
 
 
 # --- 4. Mill Road opened --------------------------------------------------------------------------

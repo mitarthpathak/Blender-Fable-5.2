@@ -495,6 +495,14 @@ func _setup_town(town: Node3D) -> Dictionary:
 				if water and water.resource_name == "puddle":
 					water.metallic_specular = 0.22
 					water.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # no direct highlight; the sky still reflects
+				elif water and water.resource_name == "decal_oil":
+					# Oil stains came out near-mirrors (roughness 0.12..0.2, full specular):
+					# by day they reflected the unfogged sky as glowing white patches on
+					# the road. A dull oily sheen instead.
+					water.roughness_texture = null
+					water.roughness = 0.5
+					water.metallic_specular = 0.3
+					water.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		if n.begins_with("ground_lawns"):
 			_lawn_material(mi)
 		if _starts(n, TRIMESH_PREFIXES):
