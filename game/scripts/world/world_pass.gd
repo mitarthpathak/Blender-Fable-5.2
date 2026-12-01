@@ -7,7 +7,8 @@ extends Node3D
 ##   grown over; the facade and the far blocks streaked with grime and rain,
 ##   moss along their feet; weeds in every joint; broken brick heaped against
 ##   the walls; ivy climbing the facade (mill_outside);
-## - the cars: number plates, dust, leaves and grime on their tops (cars);
+## - the cars: leaves on their tops, glass round the crashed ones, a roof load
+##   (cars); paint, glass, tyres and the trees close up in CarTreeDetail;
 ## - Mill Road opened: the barricade at its south end taken away, so the street
 ##   runs on into the county road and down to the mill (open_mill_road);
 ## - more of the town: litter, cracks, puddles and leaves along the streets,
@@ -77,6 +78,7 @@ func build() -> void:
 	mill_outside()
 	mill_lights()
 	cars()
+	CarTreeDetail.attach(self)          # car paint, glass, tyres; bark, moss, wind, leaves (car_tree_detail.gd)
 	town_details()
 	PhysicsProps.attach(self)
 	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
@@ -305,21 +307,13 @@ func cars() -> void:
 				m.clearcoat_enabled = true
 				m.clearcoat = 0.35
 				m.clearcoat_roughness = 0.45
-		# dust over the roof, hood and trunk, and wet leaves caught on them
-		var d := decal("res://assets/town/textures/park_dirt_diff_2k.jpg", Vector3(centre.x, top - 0.5, centre.z), Vector3.DOWN,
-			width + 0.2, length + 0.2, 1.3, Color(0.85, 0.8, 0.72), along, 50.0)
-		d.albedo_mix = 0.32
-		d.normal_fade = 0.55
+		# wet leaves caught on the roof, hood and trunk (dust, grime and rust are
+		# in the paint itself: CarTreeDetail, car_paint.gdshader)
 		for k in 2:
 			var off := along * rng.randf_range(-length * 0.3, length * 0.3) + side * rng.randf_range(-0.3, 0.3)
 			var leaves := decal("leaf_litter.png", Vector3(centre.x, top - 0.4, centre.z) + off, Vector3.DOWN,
 				rng.randf_range(0.9, 1.5), rng.randf_range(1.0, 1.8), 1.0, Color.WHITE, along.rotated(Vector3.UP, rng.randf() * TAU), 40.0)
 			leaves.normal_fade = 0.6
-		# road grime and rust run along both sides, low down
-		for sgn: float in [-1.0, 1.0]:
-			var face := centre + side * (width * 0.5 * sgn) + Vector3(0, -box.size.y * 0.15, 0)
-			var g := decal("grime_streaks.png", face, -side * sgn, length * 0.95, box.size.y * 0.55, 0.6, Color(0.7, 0.62, 0.55, 0.9), Vector3.UP, 40.0)
-			g.normal_fade = 0.3
 		stats["cars"] = stats.get("cars", 0) + 1
 		# glass on the ground round the crashed ones
 		if String(car.name) in ["car_crashed", "car_west"]:
