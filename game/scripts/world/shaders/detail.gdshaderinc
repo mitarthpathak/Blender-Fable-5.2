@@ -47,3 +47,21 @@ vec3 tree_wind(vec3 rel, vec3 base, float t, float strength) {
 	off += vec3(sin(t * 2.1 + bp), sin(t * 2.7 + bp * 1.3) * 0.5, cos(t * 1.8 + bp * 0.8)) * limb * gust;
 	return off * strength;
 }
+
+// The same three-way blend for a colour texture.
+vec4 tri_rgba(sampler2D tex, vec3 p, vec3 n, float scale) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= max(dot(w, vec3(1.0)), 1e-4);
+	return texture(tex, p.zy * scale) * w.x + texture(tex, p.xz * scale) * w.y + texture(tex, p.xy * scale) * w.z;
+}
+
+// A normal-map value from a photo texture, reading brightness as height
+// (the light ridges of bark stand out of its dark furrows).
+vec3 normal_from_photo(sampler2D tex, vec2 uv, float strength) {
+	vec2 px = 1.5 / vec2(textureSize(tex, 0));
+	float l = dot(texture(tex, uv - vec2(px.x, 0.0)).rgb, vec3(0.333));
+	float r = dot(texture(tex, uv + vec2(px.x, 0.0)).rgb, vec3(0.333));
+	float d = dot(texture(tex, uv - vec2(0.0, px.y)).rgb, vec3(0.333));
+	float u = dot(texture(tex, uv + vec2(0.0, px.y)).rgb, vec3(0.333));
+	return vec3(clamp(vec2(l - r, u - d) * strength, -1.0, 1.0) * 0.5 + 0.5, 1.0);
+}

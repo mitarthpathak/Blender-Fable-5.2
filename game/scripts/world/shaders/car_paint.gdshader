@@ -14,6 +14,8 @@ uniform sampler2D rust_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D rust_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D drops_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rust_photo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;  // gen/car_rust.png
+uniform sampler2D grime_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; // gen/grime_mask.png
 uniform float wetness : hint_range(0.0, 1.0) = 0.6;
 
 instance uniform float ground_y = 0.0;    // the road under the car (world y)
@@ -49,18 +51,23 @@ void fragment() {
 
 	float low = 1.0 - smoothstep(0.25, 0.7, h);
 	// mostly low down; up on the panels only where the noise peaks
-	float r = big * 0.5 + mid * 0.5 + low * 0.32 + (age - 0.5) * 0.2;
-	float rust = smoothstep(0.75, 0.79, r);
-	float blister = smoothstep(0.69, 0.75, r) - rust;
+	// the rust photo shapes the edges: its rusty spots (red over blue) lead the way
+	vec3 rp = tri_rgba(rust_photo, p, n, 0.55).rgb;
+	float texr = clamp((rp.r - rp.b) * 2.5, 0.0, 1.0);
+	float r = big * 0.35 + mid * 0.25 + texr * 0.4 + low * 0.32 + (age - 0.5) * 0.2;
+	float rust = smoothstep(0.73, 0.77, r);
+	float blister = smoothstep(0.67, 0.73, r) - rust;
 	vec2 ruv = p.xz * 0.9 + p.yy * 0.6;
-	vec3 rcol = texture(rust_tex, ruv).rgb;
-	rcol = mix(rcol * vec3(0.62, 0.5, 0.42), rcol * vec3(0.32, 0.2, 0.13), mid);
+	vec3 rcol = mix(rp, rp * vec3(0.8, 0.62, 0.5), mid) * 0.85;
 
 	float mud = clamp((0.6 - h) / 0.45 + (streak - 0.5) * 1.1 + (fine - 0.5) * 0.4, 0.0, 1.0);
 	mud = smoothstep(0.25, 0.75, mud);
 	vec3 mcol = mix(vec3(0.33, 0.28, 0.21), vec3(0.13, 0.105, 0.08), smoothstep(0.3, 0.7, mid));
 
-	float dust = smoothstep(0.6, 0.9, up) * smoothstep(0.3, 0.7, big * 0.8 + fine * 0.4) * 0.8;
+	// dust and water-stain rings from the grime photo
+	float grime = tri_noise(grime_tex, p, n, 0.7);
+	float dust = smoothstep(0.6, 0.9, up) * smoothstep(0.2, 0.55, grime * 0.85 + big * 0.3) * 0.85;
+	float side_grime = (1.0 - smoothstep(0.3, 0.8, abs(up))) * smoothstep(0.25, 0.7, grime) * 0.4;
 	float runs = (1.0 - smoothstep(0.0, 0.5, abs(up))) * smoothstep(0.55, 0.78, streak) * 0.55;
 	vec3 dcol = vec3(0.47, 0.44, 0.39);
 
@@ -68,6 +75,7 @@ void fragment() {
 	alb = mix(alb, alb * 0.55, blister * 0.7);
 	alb = mix(alb, rcol, rust);
 	alb = mix(alb, alb * 0.72 + vec3(0.02), runs);
+	alb = mix(alb, alb * 0.8 + vec3(0.05, 0.045, 0.035), side_grime);
 	alb = mix(alb, dcol, dust * (1.0 - rust));
 	alb = mix(alb, mcol, mud);
 	rough = mix(rough, 0.6, blister);

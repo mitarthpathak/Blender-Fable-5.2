@@ -9,18 +9,21 @@ extends Node3D
 ## tops and wash lines down the sides, mud thrown up the lower body, rain
 ## beads where the coat still sheds water. Windows with a grime film and rain
 ## running down them; mud-caked, sun-greyed tyres; a soft contact shadow under
-## each car so it sits on the road instead of floating over it.
+## each car so it sits on the road instead of floating over it; mud sprayed up
+## round the wheels.
 ##
 ## Trees: bark with moss on the damp side and at the foot, lichen crusts, wet
 ## dark crevices and a finer grain (bark.gdshader); the crowns, twigs and the
 ## last dead leaves moving in the wind; bracket fungus on the trunks; fallen
 ## branches and a ring of leaf litter under each tree.
 ##
-## The two textures the shaders need (an fbm noise and the rain-bead normal
-## map) are generated here, so nothing new is stored in Git LFS.
+## Photo textures (bark, moss, lichen, rust, grime, mud spray, dead leaves,
+## twigs) are in assets/town/textures/gen/; the fbm noise and the rain-bead
+## normal map are generated here.
 
 const SH := "res://scripts/world/shaders/"
 const TEX := "res://assets/town/textures/"
+const GEN := "res://assets/town/textures/gen/"      # photo textures made for this pass
 ## How long each car has stood: 0 looked after .. 1 left for years.
 const AGE := {"car_sedan": 0.55, "car_wagon": 0.75, "car_west": 0.9, "car_mill_dispatch": 0.7, "car_mill_delivery": 0.85}
 const DAMP_DIR := Vector3(-0.35, 0.0, -1.0)
@@ -129,7 +132,8 @@ func cars() -> void:
 					if paint == null:
 						paint = _shader("car_paint.gdshader", {"paint_tex": m.albedo_texture, "paint_nrm": m.normal_texture,
 							"rust_tex": load(TEX + "rusty_metal_02_diff_1k.jpg"), "rust_nrm": load(TEX + "rusty_metal_02_nor_gl_1k.jpg"),
-							"noise_tex": noise, "drops_tex": drops})
+							"noise_tex": noise, "drops_tex": drops, "rust_photo": load(GEN + "car_rust.png"),
+							"grime_tex": load(GEN + "grime_mask.png")})
 					mi.set_surface_override_material(s, paint)
 				"car_glass":
 					if glass == null:
@@ -144,6 +148,7 @@ func cars() -> void:
 		mi.set_instance_shader_parameter("seed", float(absi(hash(String(car.name))) % 1000) / 37.0)
 		mi.set_instance_shader_parameter("age", AGE.get(String(car.name), 0.7))
 		_contact_shadow(mi)
+		_mud_spray(mi)
 		stats["cars"] = stats.get("cars", 0) + 1
 
 
@@ -184,6 +189,34 @@ func _contact_shadow(mi: MeshInstance3D) -> void:
 	d.global_transform = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), Vector3(centre.x, ground + 0.05, centre.z))
 
 
+## Mud thrown up behind and in front of each wheel, on both sides.
+func _mud_spray(mi: MeshInstance3D) -> void:
+	var t := mi.global_transform
+	var box := mi.get_aabb()
+	var scale := t.basis.get_scale()
+	var centre := t * box.get_center()
+	var ground := (t * box).position.y
+	var along := t.basis.x.normalized()
+	var side := t.basis.z.normalized()
+	var length := box.size.x * scale.x
+	var width := box.size.z * scale.z
+	if box.size.z * scale.z > box.size.x * scale.x:     # a car modelled along z
+		along = t.basis.z.normalized()
+		side = t.basis.x.normalized()
+		length = box.size.z * scale.z
+		width = box.size.x * scale.x
+	for sgn: float in [-1.0, 1.0]:
+		for wheel: float in [-0.3, 0.3]:
+			for k in 2:
+				var at := centre + side * (width * 0.5 * sgn) + along * (length * wheel + rng.randf_range(-0.5, 0.5))
+				at.y = ground + rng.randf_range(0.28, 0.4)
+				var d := wp.decal(GEN + "mud_splatter.png", at, -side * sgn, rng.randf_range(0.8, 1.3), rng.randf_range(0.55, 0.8), width * 0.4,
+					Color(0.75, 0.68, 0.6, 0.85), Vector3.UP, 35.0)
+				d.normal_fade = 0.35
+				d.upper_fade = 0.1
+				d.lower_fade = 0.1
+
+
 # --- Trees ---------------------------------------------------------------------------------------
 
 func trees() -> void:
@@ -207,13 +240,15 @@ func trees() -> void:
 					continue
 				if m.resource_name == "bark":
 					if bark == null:
-						bark = _shader("bark.gdshader", {"bark_tex": m.albedo_texture, "bark_nrm": m.normal_texture,
-							"bark_arm": m.roughness_texture, "noise_tex": noise, "damp_dir": DAMP_DIR})
+						bark = _shader("bark.gdshader", {"noise_tex": noise, "damp_dir": DAMP_DIR,
+							"oak_tex": load(GEN + "bark_oak.png"), "moss_tex": load(GEN + "moss.png"),
+							"lichen_tex": load(GEN + "lichen.png")})
 					mesh.surface_set_material(s, bark)
 				elif m.resource_name == "twig_card":
 					if twig == null:
-						twig = _shader("twig.gdshader", {"twig_tex": m.albedo_texture, "twig_nrm": m.normal_texture,
-							"twig_orm": m.roughness_texture})
+						# gen/twigs_atlas.png has the old atlas's layout (2x2, base at the
+						# bottom of each cell), so the cards' UVs fit it as they are
+						twig = _shader("twig.gdshader", {"twig_tex": load(GEN + "twigs_atlas.png")})
 					mesh.surface_set_material(s, twig)
 		if mname.begins_with("town_kit_tree_"):
 			for i in mm.instance_count:
@@ -289,9 +324,9 @@ func _dead_leaves(town_trees: Array) -> void:
 		for k in rng.randi_range(45, 90):
 			var p := t * tips[rng.randi_range(0, tips.size() - 1)]
 			var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-			var sc := rng.randf_range(0.08, 0.13)
+			var sc := rng.randf_range(0.13, 0.2)            # the leaf fills about 60% of its cell
 			xforms.append(Transform3D(b.scaled(Vector3.ONE * sc), p))
-			custom.append(Color(t.origin.x, t.origin.y, t.origin.z, float(rng.randi_range(0, 3)) + rng.randf() * 0.99))
+			custom.append(Color(t.origin.x, t.origin.y, t.origin.z, float(rng.randi_range(0, 15)) + rng.randf() * 0.99))
 	mm.instance_count = xforms.size()
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])
@@ -299,7 +334,7 @@ func _dead_leaves(town_trees: Array) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.name = "dead_leaves"
 	node.multimesh = mm
-	node.material_override = _shader("dead_leaf.gdshader", {"leaf_tex": load(TEX + "leaf_sheet.png")})
+	node.material_override = _shader("dead_leaf.gdshader", {"leaf_tex": load(GEN + "dead_leaves_atlas.png")})
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = 70.0
 	add_child(node)
