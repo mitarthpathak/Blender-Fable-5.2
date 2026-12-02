@@ -74,6 +74,7 @@ static func build(mi: MillInterior, parent: Node3D) -> void:
 	f.build(root, "wing_things")
 	_lights(mi, root)
 	_signs(mi, root)
+	MillWingDetail.build(mi, root)      # doors, fittings, clutter, stains (mill_wing_detail.gd)
 	print("mill east wing built in %d ms" % (Time.get_ticks_msec() - t0))
 
 
