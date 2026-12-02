@@ -6,7 +6,7 @@ extends RefCounted
 ## This lays what a wood floor has, thickest near the walls where the player
 ## sees it close, thinning out to REACH metres:
 ## - grass clumps, tufts and weeds (the town's own kit meshes), in patches;
-## - drifts of dead leaves round the tree feet;
+## - loose branches and grass round the tree feet;
 ## - fallen trunks lying along the slope, and the stumps they broke from;
 ## - stones half sunk in the ground, and loose branches;
 ## - low dead shrubs.
@@ -20,7 +20,7 @@ const SMALL_RANGE := {"high": 52.0, "low": 34.0}
 const BIG_RANGE := {"high": 95.0, "low": 60.0}
 const KIT := {
 	"clump": "town_kit_grass_clump_", "tuft": "town_kit_grass_tuft_", "weed": "town_kit_weed_",
-	"leaves": "town_kit_leaf_pile_", "shrub": "town_kit_shrub_", "stump": "town_fallen_tree_stump",
+	"shrub": "town_kit_shrub_",
 }
 
 var s: WorldSurround
@@ -31,6 +31,7 @@ var _batch := {}        # chunk -> {Material: SurfaceTool}
 var _logs: Array[ArrayMesh] = []
 var _stones: Array[ArrayMesh] = []
 var _branch: ArrayMesh
+var _stumps: Array[ArrayMesh] = []
 var stats := {}
 
 
@@ -84,7 +85,7 @@ func _bark() -> Material:
 			if m is ShaderMaterial:
 				var still := (m as ShaderMaterial).duplicate() as ShaderMaterial
 				still.set_shader_parameter("wind", 0.0)
-				still.set_shader_parameter("moss_amount", 0.35)
+				still.set_shader_parameter("moss_amount", 0.05)   # lying down the shader reads it all as foot
 				return still
 			return m
 	var plain := StandardMaterial3D.new()
@@ -100,6 +101,8 @@ func _make_meshes() -> void:
 	for i in 4:
 		_stones.append(_stone_mesh(i, stone))
 	_branch = _branch_mesh(bark)
+	for i in 2:
+		_stumps.append(_stump_mesh(i, bark))
 
 
 ## A fallen trunk 1 m long (scaled to length), lying along x, with snapped
@@ -165,6 +168,30 @@ func _stone_mesh(seed_: int, mat: Material) -> ArrayMesh:
 	return mesh
 
 
+## A stump about 0.6 m across: a root flare, the trunk, and a broken top
+## that leans to one side in splinters.
+func _stump_mesh(seed_: int, bark: Material) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 510 + seed_
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := r.randf_range(0.45, 0.9)
+	var tip := Vector3(r.randf_range(-0.08, 0.08), h + r.randf_range(0.15, 0.35), r.randf_range(-0.08, 0.08))
+	WorldSurround.tube(st, [Vector3(0, -0.15, 0), Vector3(0, 0.08, 0), Vector3(0, h * 0.6, 0), Vector3(0, h, 0), tip],
+		[0.42, 0.3, 0.25, 0.22, 0.04], 9)
+	# roots running out into the ground
+	for k in r.randi_range(3, 5):
+		var a := k * TAU / 5.0 + r.randf_range(-0.3, 0.3)
+		var d := Vector3(cos(a), 0, sin(a))
+		WorldSurround.tube(st, [d * 0.15 + Vector3(0, 0.1, 0), d * 0.55 + Vector3(0, -0.02, 0), d * r.randf_range(0.8, 1.1) + Vector3(0, -0.12, 0)],
+			[0.1, 0.06, 0.02], 5)
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, bark)
+	return mesh
+
+
 ## A fallen branch 1 m long with two side twigs.
 func _branch_mesh(bark: Material) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -217,29 +244,28 @@ func _ground_cover() -> void:
 	stats["grass"] = n
 
 
-## Dead leaves drifted against the trees nearest the walls, and a clump or two
-## of grass at their roots.
+## Round the trees nearest the walls: branches they have dropped, and a
+## clump or two of grass at their roots.
 func _tree_feet() -> void:
-	var piles := 0
+	var dropped := 0
 	for xf: Transform3D in s.tree_xforms:
 		var o := xf.origin
-		var d := s.play_distance(Vector2(o.x, o.z))
-		if d > 70.0:
+		if s.play_distance(Vector2(o.x, o.z)) > 70.0:
 			continue
-		if rng.randf() < 0.45:
+		for k in rng.randi_range(0, 3):
 			var a := rng.randf() * TAU
-			var p := Vector2(o.x + cos(a) * rng.randf_range(0.4, 1.4), o.z + sin(a) * rng.randf_range(0.4, 1.4))
-			var at := s.spot(p)
+			var r := rng.randf_range(0.8, 3.5)
+			var at := s.spot(Vector2(o.x + cos(a) * r, o.z + sin(a) * r))
 			if at != Vector3.INF:
-				_kit("leaves", at, rng.randf_range(0.8, 1.3), 0.04, false)
-				piles += 1
+				_batched(_branch, _lie(at, 0.02, rng.randf_range(0.6, 1.6), 0.08), at)
+				dropped += 1
 		for k in rng.randi_range(0, 2):
 			var a := rng.randf() * TAU
 			var at := s.spot(Vector2(o.x + cos(a) * 0.6, o.z + sin(a) * 0.6))
 			if at != Vector3.INF:
 				var sc := rng.randf_range(1.1, 1.8)
 				_kit("clump", at, sc, 0.1 * sc, false)
-	stats["leaf_piles"] = piles
+	stats["dropped_branches"] = dropped
 
 
 ## Logs, stumps, stones, branches and shrubs.
@@ -262,8 +288,9 @@ func _scatter() -> void:
 					counts["logs"] += 1
 			elif roll < 0.06:
 				var at := s.spot(p)
-				if at != Vector3.INF and kit.has("stump"):
-					_kit("stump", at, rng.randf_range(0.7, 1.2), 0.08, true)
+				if at != Vector3.INF:
+					var sc := rng.randf_range(0.8, 1.3)
+					_batched(_stumps[rng.randi_range(0, 1)], _lie(at, 0.05 * sc, sc, 0.06), at)
 					counts["stumps"] += 1
 			elif roll < 0.17:
 				var at := s.spot(p)

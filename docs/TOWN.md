@@ -202,8 +202,8 @@ At load the game now builds:
 - **The wood floor** (`game/scripts/world/wood_floor.gd`). It is thickest by the
   edge walls, where the player sees it up close, and thins out to 90 m.
   - Grass clumps, tufts and weeds (the town's own kit meshes) grow in patches.
-  - Dead leaves drift round the tree feet.
-  - Fallen trunks 3 to 8 m long lie along the slope, beside stumps.
+  - Branches the trees have dropped lie round their feet.
+  - Fallen trunks 3 to 8 m long lie along the slope, beside broken stumps.
   - Stones sit half sunk, with loose branches and low dead shrubs.
   - Small things are drawn to 52 m (34 m on Low) and big ones to 95 m (60 m).
     Only High draws their shadows.
