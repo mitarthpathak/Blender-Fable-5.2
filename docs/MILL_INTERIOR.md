@@ -67,6 +67,7 @@ of the town (`scripts/town.gd` calls `MillInterior.attach(self)`):
 | `scripts/mill/mill_props.gd` | Looms, spinning frames, columns, dress forms, the watcher, lamps, bales, pallets: each built once and placed many times (MultiMesh for the looms and columns). |
 | `scripts/mill/mill_kit.gd` | A small mesh kit: boxes, oriented boxes, cylinders, turned shapes, quads; uvs projected from world space so brick courses and slabs line up; one surface per material; collision boxes. |
 | `scripts/mill/mill_horror.gd` | The events above. |
+| `scripts/mill/mill_pigeons.gd` | Pigeons roosting in rows on the weaving shed's valley beams and the bay's trusses, turning their heads now and then; their droppings spattered on whatever is below and streaked down the beams; feathers on the floor; one dead in the bay. One MultiMesh of 30-triangle birds. |
 | `scripts/mill/cloth.gdshader` | The hanging sheets: a slow sway with no wind, a shudder when something passes, a torn foot. |
 | `scripts/mill/shaft.gdshader` | Shafts of moonlight on Low, where there is no volumetric fog. |
 | `projects/04-mill/make_assets.py` | Generates the mill's textures (painted writing, blood and drag marks, the cloth, the foreman's 1995 calendar) and all its sounds (room tone, looms, bangs, creaks, the horn, whispers, heartbeat, stingers), from fixed seeds. Nothing downloaded. |
