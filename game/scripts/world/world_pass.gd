@@ -85,6 +85,7 @@ func build() -> void:
 	town_details()
 	stats["town_props"] = TownDetail.attach(self)   # cans, bin bags, crates, tyres in 3D (town_detail.gd)
 	stats["surround"] = WorldSurround.attach(self)   # land, hills and a dead wood round the map (world_surround.gd)
+	stats["roofs"] = RoofDetail.attach(self)        # TV aerials, dishes and vents on the roofs (roof_detail.gd)
 	PhysicsProps.attach(self)
 	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
 

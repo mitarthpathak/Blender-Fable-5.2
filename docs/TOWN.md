@@ -221,6 +221,18 @@ between its columns. As a result:
 - some in the east hollow were sunk two metres;
 - the clumps had their uphill side cut off by the slope.
 
+## Roofs
+
+`game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
+surfaces (roof_shingle, roof_slate, roof_tin) and puts on it:
+
+- an old TV aerial near one end, with a mast, a boom with crossed elements and
+  three guy wires; some are bent over and some have lost elements;
+- on most, a satellite dish on a short arm;
+- on flat roofs, a dish on a weighted stand, vent boxes and pipe runs.
+
+Everything is one mesh drawn to 160 m. The player's own house is left alone.
+
 ## Detail budget
 
 Detail goes where the player looks: the junction, the street in front of
