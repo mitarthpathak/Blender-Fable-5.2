@@ -4,7 +4,10 @@ extends Node3D
 ## (z 121), fixed and filled in (WorldPass.build calls attach()).
 ##
 ## Fixed: a piece of the old barricade (a wooden rail on a post) was still
-## standing in the east lane at the junction, inside the guardrail mesh.
+## standing in the east lane at the junction, inside the guardrail mesh; and
+## the two AREA CLOSED notices stood on their posts in the east lane, so the
+## only clear way down was a slalom round them and the parked pickup. The
+## notices now stand on the west verge.
 ##
 ## Added, along the 64 m: worn white edge lines; potholes with water in them,
 ## puddles, skid marks; drifts of wet leaves and weeds along both edges;
@@ -36,6 +39,16 @@ func build() -> void:
 	rng.seed = 6421
 	stats["barricade_cut"] = cut(wp.town.get_node_or_null("barrier_mill_guardrail") as MeshInstance3D,
 		AABB(Vector3(5.35, -1.0, 57.2), Vector3(1.2, 3.0, 2.0)))
+	# the two AREA CLOSED notices stood on their posts in the east lane: onto the west verge
+	var checkpoint := wp.town.get_node_or_null("barrier_mill_checkpoint") as MeshInstance3D
+	var moved := 0
+	for n: Array in [[AABB(Vector3(5.3, -1.3, 66.7), Vector3(2.4, 3.8, 0.6)), 66.95, -7.95],
+			[AABB(Vector3(5.0, -3.3, 110.7), Vector3(2.2, 3.8, 0.6)), 111.0, -7.7]]:
+		var z: float = n[1]
+		var dx: float = n[2]
+		var road_y := -0.5 - 0.045 * clampf(z - 62.0, 0.0, 59.0)
+		moved += move(checkpoint, n[0], Vector3(dx, gy(6.4 + dx, z) - road_y, 0.0))
+	stats["notices_moved"] = moved
 	_paint_and_wear()
 	_verges()
 	_signs()
@@ -46,6 +59,42 @@ func build() -> void:
 func gy(x: float, z: float) -> float:
 	var y := wp.ground_y(x, z)
 	return y if not is_nan(y) else -0.5 - 0.045 * clampf(z - 62.0, 0.0, 59.0)
+
+
+## Moves the triangles of a mesh that lie wholly inside `box` by `offset`
+## (world space), and rebuilds its collision.
+func move(mi: MeshInstance3D, box: AABB, offset: Vector3) -> int:
+	if mi == null:
+		return 0
+	var n := 0
+	var local := mi.transform.basis.inverse() * offset
+	var mesh := ArrayMesh.new()
+	for si in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var shift := {}
+		for t in range(0, idx.size(), 3):
+			var inside := true
+			for k in 3:
+				if not box.has_point(mi.transform * v[idx[t + k]]):
+					inside = false
+					break
+			if inside:
+				n += 1
+				for k in 3:
+					shift[idx[t + k]] = true
+		for i: int in shift:
+			v[i] += local
+		arrays[Mesh.ARRAY_VERTEX] = v
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(si, mi.mesh.surface_get_material(si))
+	mi.mesh = mesh
+	for child in mi.get_children():
+		if child is StaticBody3D:
+			child.free()
+	mi.create_trimesh_collision()
+	return n
 
 
 ## Takes out the triangles of a mesh that lie wholly inside `box`, and rebuilds its collision.
@@ -192,7 +241,7 @@ func _signs() -> void:
 	road_sign(k, Vector3(-1.5, 0, 75.0), PI, Vector2(0.7, 0.9), Color(0.92, 0.92, 0.88), Color(0.08, 0.08, 0.08), "SPEED\nLIMIT\n25", 52, 1)
 	road_sign(k, Vector3(8.4, 0, 104.0), PI, Vector2(0.85, 0.85), Color(0.95, 0.75, 0.12), Color(0.08, 0.08, 0.06), "TRUCKS\nTURNING", 44, 1, true)
 	# going back up to town
-	road_sign(k, Vector3(-1.5, 0, 112.0), 0.0, Vector2(1.6, 0.7), Color(0.12, 0.36, 0.2), Color(0.95, 0.95, 0.9), "ASHGROVE\nTOWN CENTER")
+	road_sign(k, Vector3(-1.5, 0, 115.0), 0.0, Vector2(1.6, 0.7), Color(0.12, 0.36, 0.2), Color(0.95, 0.95, 0.9), "ASHGROVE\nTOWN CENTER")
 	# a mile post
 	var y := gy(-1.1, 90.0)
 	k.box("painted", Vector3(-1.15, y, 89.97), Vector3(-1.05, y + 0.9, 90.03), Color(0.12, 0.36, 0.2))
