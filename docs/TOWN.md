@@ -304,6 +304,17 @@ never in the player's own yard (`TownDetail.HOME`). Built from the town kit's
 own grass and weed meshes as one MultiMesh per mesh, gone past 55 m. About
 1,300 pieces, 70 ms at load.
 
+## Crows
+
+Crows sit on the power lines (`crows.gd`): bunches of two to seven along a
+span, facing either side of the wire, and one or two on the pole tops. Their
+perches are found on the wire meshes themselves, the top of each wire walked
+along its edges. Now and then one turns its head or turns round. Loose flocks
+circle high over the wood to the north-west, over the mill and to the
+south-east, wheeling on wandering circles, beating and then gliding. The beat
+is three wing poses as three MultiMeshes, not a vertex shader: a custom
+shader on them ran the software renderer out of memory.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
