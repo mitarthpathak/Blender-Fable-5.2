@@ -315,6 +315,17 @@ south-east, wheeling on wandering circles, beating and then gliding. The beat
 is three wing poses as three MultiMeshes, not a vertex shader: a custom
 shader on them ran the software renderer out of memory.
 
+## Notices on the poles
+
+Years of notices stapled to the utility poles (`pole_flyers.gd`). A few
+sheets are still whole: a heading in faded marker (a yard sale, a room to
+let, firewood), smudged lines under it and a fringe of tear-off tabs with
+some taken. Most are torn to a top half, a strip or a rain-pasted wad. Each
+pole has 25 to 45 rusted staples at hand height, many with a scrap of paper
+still under them. Sheets wrap the real shaft, measured from the ring at the
+mesh's foot. On 11 poles: about 25 notices and 360 staples, with no
+collision.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
