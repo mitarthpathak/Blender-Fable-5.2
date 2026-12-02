@@ -58,6 +58,7 @@ static func build(mi: MillInterior) -> void:
 	_room_c(mi, deep)
 	MillWing.build(mi, deep)            # the east wing: infirmary and offices, two floors
 	MillGuide.build(mi, room_a, deep)   # lamps and signs that show the way
+	MillDetail.build(mi, room_a, deep)  # the old rooms filled in: pipes, panels, debris, carts, stains
 	print("mill interior built in %d ms" % (Time.get_ticks_msec() - t0))
 
 
