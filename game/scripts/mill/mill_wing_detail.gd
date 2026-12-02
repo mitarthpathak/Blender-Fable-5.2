@@ -37,13 +37,13 @@ const ROOMS := [
 
 ## Doorways: [hinge end x/z, along wall (true: the wall runs along x), wall
 ## centre line, width, floor, side the door opens to (+1/-1 across the wall,
-## 0: a frame only), how far it stands open (degrees), wall thickness].
-## Each swing was chosen to clear what stands in the room.
+## 0: a frame only), how far it stands open (degrees; negative: hung on the far
+## jamb instead), wall thickness]. Each swing was chosen to clear what stands in the room.
 const DOORS := [
 	[22.0, true, 150.7, 1.2, F, -1, 168.0, 0.2], [31.0, true, 150.7, 1.2, F, -1, 168.0, 0.2],
 	[27.0, true, 153.1, 1.4, F, 1, 165.0, 0.2], [33.5, true, 146.3, 1.4, F, 0, 0.0, 0.2],
 	[151.1, false, 33.1, 1.6, F, 1, 165.0, 0.2],
-	[30.6, true, 146.3, 1.2, U, -1, 95.0, 0.2], [34.6, true, 146.3, 1.2, U, -1, 165.0, 0.2],
+	[30.6, true, 146.3, 1.2, U, -1, -165.0, 0.2], [34.6, true, 146.3, 1.2, U, -1, 165.0, 0.2],
 	[24.6, true, 148.7, 1.2, U, 1, 165.0, 0.2], [28.0, true, 148.7, 1.2, U, 1, 160.0, 0.2],
 	[151.0, false, 19.88, 1.8, F, 0, 0.0, 0.36], [22.0, true, 156.97, 1.6, F, 0, 0.0, 0.66],
 ]
@@ -92,10 +92,12 @@ static func _doorway(f: MillKit, d: Array, rng: RandomNumberGenerator) -> void:
 		return
 	# the door: a wooden leaf on its hinges, swung open against the wall, 80..105 degrees
 	var leaf_w := w - 0.04
-	var swing := deg_to_rad(float(d[6]) + rng.randf_range(-3.0, 3.0))
+	var far := float(d[6]) < 0.0
+	var swing := deg_to_rad(absf(float(d[6])) + rng.randf_range(-3.0, 3.0))
 	var face_t := t + float(opens) * wall_t * 0.5
-	var hinge := Vector3(a0 + 0.02, y, face_t) if along_x else Vector3(face_t, y, a0 + 0.02)
-	var dir_along := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	var ha := a0 + w - 0.02 if far else a0 + 0.02
+	var hinge := Vector3(ha, y, face_t) if along_x else Vector3(face_t, y, ha)
+	var dir_along := (Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)) * (-1.0 if far else 1.0)
 	var dir_across := (Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)) * float(opens)
 	var leaf_dir := (dir_along * cos(swing) + dir_across * sin(swing)).normalized()
 	var yaw := atan2(leaf_dir.x, leaf_dir.z) - PI / 2.0
