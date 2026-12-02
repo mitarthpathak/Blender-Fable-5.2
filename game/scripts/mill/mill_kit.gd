@@ -28,6 +28,7 @@ const SETS := {
 	"painted": ["metal_neutral_diff.jpg", "rusty_painted_metal_nor_gl_1k.jpg", "rusty_painted_metal_arm_1k.jpg", 1.4, Color(0.34, 0.38, 0.35)],
 	"plate": ["metal_plate_diff_1k.jpg", "metal_plate_nor_gl_1k.jpg", "metal_plate_arm_1k.jpg", 1.5, Color(0.62, 0.62, 0.60)],
 	"tin": ["gen/corrugated_rusty.png", "@bump", "", 2.0, Color(0.92, 0.9, 0.88), 0.8],
+	"shutter": ["gen/garage_door.png", "@bump", "", 2.6, Color(1.0, 1.0, 1.0), 0.6],   # the dock's roller shutter
 	"wood": ["gen/factory_floorboards.png", "@bump", "", 2.0, Color(1.0, 0.96, 0.92), 0.82],
 	"plywood": ["plywood_diff_1k.jpg", "plywood_nor_gl_1k.jpg", "plywood_arm_1k.jpg", 2.0, Color(0.72, 0.66, 0.58)],
 	"fabric": ["gen/woven_cloth.png", "@bump", "", 0.8, Color(0.68, 0.64, 0.58), 0.95],
