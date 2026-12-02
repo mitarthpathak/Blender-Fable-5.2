@@ -105,6 +105,7 @@ static func apply_town(town: Node3D) -> Dictionary:
 			match m.resource_name:
 				"road":
 					m.albedo_texture = asphalt
+					m.normal_texture = bump_normal(asphalt, 3.0)
 					done[m] = "road"
 				"siding":
 					m.albedo_texture = gray(siding)

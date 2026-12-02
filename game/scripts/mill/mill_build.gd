@@ -190,8 +190,8 @@ static func _dock(mi: MillInterior, parent: Node3D) -> void:
 	var slat := 0.19
 	var y := top - slat
 	while y > bottom:
-		k.box("tin", Vector3(DOOR.position.x + 0.02, y, FACE_Z - 0.1), Vector3(DOOR.end.x - 0.02, y + slat - 0.02, FACE_Z - 0.06),
-			Color(0.6, 0.6, 0.56), false)
+		k.box("shutter", Vector3(DOOR.position.x + 0.02, y, FACE_Z - 0.1), Vector3(DOOR.end.x - 0.02, y + slat - 0.02, FACE_Z - 0.06),
+			Color(0.8, 0.79, 0.74), false)
 		y -= slat
 	k.collider_box(Transform3D(Basis.IDENTITY, Vector3(DOOR.get_center().x, (bottom + top) / 2.0, FACE_Z - 0.08)),
 		Vector3(DOOR.size.x, top - bottom, 0.06))
@@ -199,8 +199,8 @@ static func _dock(mi: MillInterior, parent: Node3D) -> void:
 		# the bottom slats, torn half off: hanging from one end
 		var tilt := Basis(Vector3.FORWARD, 0.1 + i * 0.12) * Basis(Vector3.RIGHT, 0.12)
 		var w := DOOR.size.x * (0.55 - i * 0.2)
-		k.obox("tin", Transform3D(tilt, Vector3(DOOR.position.x + 0.1 + w * 0.5, bottom - 0.14 - i * 0.2, FACE_Z - 0.09)),
-			Vector3(w, 0.17, 0.035), Color(0.55, 0.55, 0.52))
+		k.obox("shutter", Transform3D(tilt, Vector3(DOOR.position.x + 0.1 + w * 0.5, bottom - 0.14 - i * 0.2, FACE_Z - 0.09)),
+			Vector3(w, 0.17, 0.035), Color(0.74, 0.73, 0.68))
 	# chain and pull hanging from the shutter
 	k.rod("iron", Vector3(DOOR.end.x - 0.3, bottom, FACE_Z - 0.13), Vector3(DOOR.end.x - 0.28, bottom - 1.2, FACE_Z - 0.15), 0.012, 4, MillProps.RUST)
 	# steps up to the dock: three concrete treads and a pipe rail
