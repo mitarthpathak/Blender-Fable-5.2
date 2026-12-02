@@ -72,10 +72,6 @@ static func material(key: String) -> Material:
 		m.normal_scale = 1.0
 		if s[2] != "":
 			m.orm_texture = load(TEX + s[2])
-		else:
-			# an ORMMaterial3D reads roughness and metal from its map alone: give
-			# the photo sets a flat one (occlusion 1, their roughness, no metal)
-			m.orm_texture = PhotoTextures.flat_orm(s[5] if s.size() > 5 else 0.9)
 		m.vertex_color_use_as_albedo = true
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		if key in ["fabric", "linen"]:
