@@ -32,6 +32,14 @@ const SETS := {
 	"fabric": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.62, 0.58, 0.52)],
 	"plaster": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.58, 0.58, 0.54)],
 	"rubber": ["rubber_tiles_diff_1k.jpg", "rubber_tiles_nor_gl_1k.jpg", "rubber_tiles_arm_1k.jpg", 1.0, Color(0.30, 0.30, 0.30)],
+	# the east wing (MillWing): polished tile floors, cream walls over a teal dado,
+	# black plastic, chrome and pale cloth; the 6th value scales the roughness
+	"tile": ["concrete_pavement_diff_2k.jpg", "concrete_pavement_nor_gl_2k.jpg", "concrete_pavement_arm_2k.jpg", 2.4, Color(0.95, 0.9, 0.8), 0.45],
+	"wall_cream": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.92, 0.89, 0.8)],
+	"wall_teal": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.3, 0.46, 0.47), 0.7],
+	"plastic": ["plastic_dark_diff.png", "plastic_dark_nor.png", "plastic_dark_orm.png", 0.6, Color(1.0, 1.0, 1.0), 0.6],
+	"chrome": ["chrome_diff.png", "chrome_nor.png", "chrome_orm.png", 0.6, Color(0.9, 0.9, 0.9)],
+	"linen": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.95, 0.91, 0.82)],
 }
 
 static var _materials := {}       # key -> Material, shared by every kit
@@ -61,8 +69,10 @@ static func material(key: String) -> Material:
 		m.orm_texture = load(TEX + s[2])
 		m.vertex_color_use_as_albedo = true
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		if key == "fabric":
+		if key in ["fabric", "linen"]:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if s.size() > 5:
+			m.roughness = s[5]
 		mat = m
 	else:
 		var m := StandardMaterial3D.new()

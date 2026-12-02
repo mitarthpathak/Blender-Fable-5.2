@@ -8,6 +8,7 @@ extends RefCounted
 ##   A  receiving bay   behind the dock facade, under the tin loading shed
 ##   B  spinning hall   the four-storey spinning block, its floors fallen in
 ##   C  weaving shed    82 m by 26 m under the sawtooth roof, the looms
+##   D  east wing       infirmary and offices on two floors (mill_wing.gd)
 ##
 ## The player comes in through the middle dock door (x 1..5) from the yard.
 
@@ -55,6 +56,8 @@ static func build(mi: MillInterior) -> void:
 	_room_a(mi, room_a)
 	_room_b(mi, deep)
 	_room_c(mi, deep)
+	MillWing.build(mi, deep)            # the east wing: infirmary and offices, two floors
+	MillGuide.build(mi, room_a, deep)   # lamps and signs that show the way
 	print("mill interior built in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -330,8 +333,8 @@ static func _room_a(mi: MillInterior, parent: Node3D) -> void:
 	tube_node.position = Vector3(3.0, A_TOP - 0.55, 140.05)
 	tube_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(tube_node)
-	var light := omni(parent, Vector3(3.0, A_TOP - 0.7, 140.05), Color(0.72, 0.95, 0.86), 0.9, 9.0, false)
-	mi.flickers.append({"light": light, "mat": tube_mat, "base": 0.9, "emit": 3.0, "seed": 3.0, "kind": "tube"})
+	var light := omni(parent, Vector3(3.0, A_TOP - 0.7, 140.05), Color(0.72, 0.95, 0.86), 1.5, 10.0, false)
+	mi.flickers.append({"light": light, "mat": tube_mat, "base": 1.5, "emit": 3.0, "seed": 3.0, "kind": "tube"})
 	mi.sound_at("buzz", Vector3(3.0, A_TOP - 0.6, 140.05), -14.0, true, parent)
 	# writing on the wall by the fire door
 	decal(parent, "scrawl_go_home.png", Vector3(FIRE_DOOR.end.x + 1.8, F + 1.9, z1 - 0.05), Vector3(0, 0, 1), 2.6, 1.0, 0.3)
@@ -357,7 +360,7 @@ static func _room_b(mi: MillInterior, parent: Node3D) -> void:
 	wall(k, true, A_X.y + 0.3, x1 + 0.3, z0 - 0.6, z0, F, B_TOP, [], "brick", Color(0.82, 0.76, 0.7))
 	wall(k, true, A_X.x - 0.3, A_X.y + 0.3, z0 - 0.6, z0, A_TOP + 0.12, B_TOP, [], "brick", Color(0.82, 0.76, 0.7))
 	wall(k, false, z0 - 0.6, z1 + 0.6, x0 - 0.3, x0, F, B_TOP, [], "brick", Color(0.82, 0.76, 0.7))
-	wall(k, false, z0 - 0.6, z1 + 0.6, x1, x1 + 0.3, F, B_TOP, [], "brick", Color(0.82, 0.76, 0.7))
+	wall(k, false, z0 - 0.6, z1 + 0.6, x1, x1 + 0.3, F, B_TOP, [MillGuide.WING_DOOR_B], "brick", Color(0.82, 0.76, 0.7))   # into the east wing
 	# north wall above room A's roof, south wall with the arch into the weaving shed
 	wall(k, true, x0 - 0.3, x1 + 0.3, z1, z1 + 0.6, F, B_TOP, [ARCH], "brick", Color(0.82, 0.76, 0.7))
 	# roof, with a hole where it fell in (x 0..6, z 146..151)
@@ -538,9 +541,11 @@ static func _room_c(mi: MillInterior, parent: Node3D) -> void:
 		var k: MillKit = halves[h]
 		k.box("floor", Vector3(hx0, F - 0.3, z0), Vector3(hx1, F, z1 + 0.3), Color(0.76, 0.74, 0.7), true, "-y")
 		# north wall (the arch is in the spinning hall's south wall, already built)
-		var nh: Array = []
 		for seg in [[hx0, minf(hx1, B_X.x - 0.3)], [maxf(hx0, B_X.y + 0.3), hx1]]:
 			if seg[1] > seg[0]:
+				# the door in from the east wing (MillWing), where it falls in this stretch
+				var wd := MillGuide.WING_DOOR_C
+				var nh: Array = [wd] if wd.position.x > seg[0] and wd.end.x < seg[1] else []
 				wall(k, true, seg[0], seg[1], z0 - 0.6, z0, F, C_WALL, nh)
 		# south wall, with the boiler room door
 		var holes: Array = []
