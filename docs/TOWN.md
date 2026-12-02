@@ -221,6 +221,20 @@ between its columns. As a result:
 - some in the east hollow were sunk two metres;
 - the clumps had their uphill side cut off by the slope.
 
+## On the far hills
+
+`game/scripts/world/landmarks.gd` stands things on the hills above the wood,
+so the land reads as a valley in a real county:
+
+- a guyed radio mast on the north-west hill, 70 m of lattice, with red
+  warning lights blinking slowly, out of step with each other;
+- the county water tower on the hill south-east of the town;
+- a line of nine power pylons along the east hills, the wires sagging
+  between them.
+
+They stand on WorldSurround's terrain and are drawn at any distance; the
+haze and fog take them as they take the hills.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
