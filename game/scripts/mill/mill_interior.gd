@@ -52,7 +52,7 @@ const VIEWS := {
 	"stairs": [Vector3(34.1, -0.85, 156.3), Vector3(36.2, 0.6, 149.4)],
 	"training": [Vector3(32.4, 2.95, 145.7), Vector3(21.0, 1.9, 139.8)],
 	"training_side": [Vector3(20.6, 2.95, 145.6), Vector3(30.5, 2.0, 139.2)],
-	"office": [Vector3(33.6, 2.95, 145.8), Vector3(36.9, 2.2, 139.4)],
+	"wing_office": [Vector3(33.6, 2.95, 145.8), Vector3(36.9, 2.2, 139.4)],
 	"records": [Vector3(25.2, 2.95, 149.1), Vector3(25.2, 2.1, 156.2)],
 	"staff": [Vector3(27.4, 2.95, 149.3), Vector3(31.5, 1.9, 155.6)],
 }
