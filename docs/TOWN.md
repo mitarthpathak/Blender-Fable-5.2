@@ -221,6 +221,14 @@ between its columns. As a result:
 - some in the east hollow were sunk two metres;
 - the clumps had their uphill side cut off by the slope.
 
+## The wood's fence
+
+`game/scripts/world/wire_fence.gd` runs an old stock fence round the edge of
+the wood, 3.2 m out from the edge walls: split wooden posts leaning every
+which way, three strands of barbed wire sagging between them (barbs every
+25 cm), snapped strands hanging, and a post down here and there with its wire
+trailing. It stops on tarmac, paving and buildings. Drawn to 70 m.
+
 ## On the far hills
 
 `game/scripts/world/landmarks.gd` stands things on the hills above the wood,
