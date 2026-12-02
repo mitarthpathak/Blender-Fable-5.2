@@ -1,6 +1,6 @@
 # Time of day and weather
 
-Free roam has four times and two weathers: eight looks. Each is one
+Free roam has six times and two weathers: twelve looks. Each is one
 `LightingPreset` file in `game/presets/` that can be opened in the Godot
 inspector and tuned by hand; `game/scripts/lighting_preset.gd` documents
 every field. `game/scripts/lighting_presets.gd` applies them.
@@ -8,20 +8,36 @@ every field. `game/scripts/lighting_presets.gd` applies them.
 ![All eight looks on Low: front door, junction, living room](../game/screenshots/time_weather/sheet_all.jpg)
 
 (In each pair of rows: 03:00 Clear, 03:00 Foggy, 06:00 Clear, 06:00 Foggy,
-then 10:00 Clear, 10:00 Foggy, 17:00 Clear, 17:00 Foggy.)
+then 10:00 Clear, 10:00 Foggy, 17:00 Clear, 17:00 Foggy. The sheet was made
+before 13:00 and 20:00 were added.)
 
 ## Where and when
 
-Halden Ridge is in the north-eastern United States, about 42.5° north. The
-date is late October, still on daylight time: sunrise about 07:10, sunset
-about 17:50. That fixes the sun:
+Halden Ridge is in the north-eastern United States, about 42° north. The
+date is late October (sun declination about -12°), still on daylight time,
+and the town lies east in its time zone: the sun is due south at about 12:15
+by the clock, rises about 07:00 and sets about 17:35.
+`LightingPresets.sun_angles(hours)` works the sun out from these with the
+standard solar formula, and the presets' angles are its values:
 
 | Time | Sun | What lights the scene |
 | --- | --- | --- |
-| 03:00 | far below the horizon | the moon |
-| 06:00 | 14° below the horizon, in the east (azimuth 92°): an hour before sunrise | the first grey-blue glow of the eastern sky |
-| 10:00 | 27° up, in the south-east (azimuth 138°) | the sun |
-| 17:00 | 9° up, in the west-south-west (azimuth 243°): the last hour before sunset | a low orange sun |
+| 03:00 | far below the horizon | the moon, high in the south |
+| 06:00 | 11° below the horizon, in the east (azimuth 97°): an hour before sunrise | the first grey-blue glow of the eastern sky |
+| 10:00 | 27.5° up, in the south-east (azimuth 142°) | the sun |
+| 13:00 | 35° up, just west of south (azimuth 193.5°): the highest it gets | the sun, at its whitest |
+| 17:00 | 5.5° up, in the west-south-west (azimuth 248.5°): half an hour before sunset | a low orange sun |
+| 20:00 | 27° below the horizon: full night, two hours after sunset | the moon, just risen in the east |
+
+The moon is the same moon at both night times: high in the south-south-west
+at 03:00, so it rose in the east in the evening and stands 14° up there
+(azimuth 95°) at 20:00.
+
+**With the clock running**, between two daylight times (10:00, 13:00 and
+17:00) the sun is not a straight blend of the two presets: it is put where
+`sun_angles()` says it is at that minute, so it climbs, crosses the south
+and sinks along its real path. The rest of the look (sky, fog, colours,
+lamps) still blends between the two nearest presets.
 
 Azimuth is the compass direction the light comes from (0 north, 90 east,
 180 south: the street side of the house). The presets store it as
@@ -36,7 +52,7 @@ At 03:00 the moon keeps the direction it has in the house model (high in
 the south, through the front windows), because the interior was lit for it
 and 03:00 Foggy must stay exactly the old Night.
 
-## The eight looks
+## The twelve looks
 
 | File | Sky | Fog | Key light | Street lights | Porch lights | Lamps in the house | Neighbours' lit windows |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -46,8 +62,12 @@ and 03:00 Foggy must stay exactly the old Night.
 | `0600_foggy` | grey-blue, flat | thick, lifting to grey | pre-dawn sky glow, no shadows | on, in halos | on | on | on |
 | `1000_clear` | blue, paler at the horizon | a little haze | sun, warm white, clear shadows | off | off | off | off (a trace) |
 | `1000_foggy` | pale grey, flat | heavy: the classic foggy-town day | sun through fog: soft, shadowless | off | off | off | off (a trace) |
+| `1300_clear` | deep blue, pale at the horizon | a little haze | the midday sun, white, the shortest shadows | off | off | off | off (a trace) |
+| `1300_foggy` | pale grey, flat | heavy | sun through fog, a little brighter than 10:00 | off | off | off | off (a trace) |
 | `1700_clear` | blue above, orange on the horizon | a little warm haze | low orange sun, long shadows | on | on | on | on |
 | `1700_foggy` | violet-brown, flat | medium, violet | low sun, weaker, warm | on | on | on | on |
+| `2000_clear` | deep blue-black, stars, the moon low in the east | thin | moon, cold blue, low and long | on | on | on, brighter (people still up) | on, brighter |
+| `2000_foggy` | the fog's own colour | thick | moon, cold, soft in the fog | on, in halos | on | on, brighter | on, brighter |
 
 **03:00 Foggy is the old Night.** It holds exactly the values `main.gd` and
 `house_lights.gd` use by themselves. `-- --preset-check` applies it over the
@@ -58,14 +78,14 @@ settings files and on the command line.
 
 ### Which lights are on
 
-Street lights, porch lights and house lamps are on at 03:00, 06:00 and
-17:00 and off at 10:00. Each preset decides, with these fields:
+Street lights, porch lights and house lamps are on at 03:00, 06:00, 17:00
+and 20:00 and off at 10:00 and 13:00. Each preset decides, with these fields:
 
 | Field | Lights |
 | --- | --- |
 | `street_lights_on`, `street_energy_scale` | every light named `*sodium*` or `street_*`, and the lamp heads' glow |
 | `porch_lights_on`, `porch_energy_scale` | every light named `*porch*` |
-| `lamp_energy_scale` | the lamps inside the player's house (0 at 10:00) |
+| `lamp_energy_scale` | the lamps inside the player's house (0 at 10:00 and 13:00) |
 | `window_glow_scale` | the neighbours' lit windows and the lamps behind them |
 
 When a look changes, lights do not snap: their energy fades with everything
@@ -73,14 +93,15 @@ else.
 
 ## Changing the look
 
-- **F4** opens the World menu: the four times, Clear / Foggy, brightness,
+- **F4** opens the World menu: the six times, Clear / Foggy, brightness,
   graphics Low / High, and FREEZE TIME.
 - **F2** steps to the next time.
 - A change cross-fades over 4 seconds: sky, fog, ambient, exposure, the
   key light's colour, strength and direction, and every lamp.
 - **The clock.** With FREEZE TIME off, one game hour takes two real minutes
-  (a day in 48 minutes). Between two of the four times the look is a blend
-  of them, so morning arrives gradually. The clock is frozen by default.
+  (a day in 48 minutes). Between two of the six times the look is a blend
+  of them, so morning arrives gradually, and by day the sun follows its
+  real path. The clock is frozen by default.
 - **F6** is a free camera for screenshots and film framing: it starts from
   the current view and flies through anything. W A S D move, Q and E go down
   and up, Shift is fast, Ctrl slow, the mouse wheel changes speed, + and -
@@ -90,7 +111,8 @@ else.
 
 Command line: `--preset=1000_clear`, or `--time=10 --weather=clear`;
 `--clock` starts with time running; `--look-selftest` fades through all
-eight looks, runs the clock and toggles the camera and the menu.
+twelve looks, checks the sun (due south at 12:15, rising about 07:00 and
+setting about 17:35), runs the clock and toggles the camera and the menu.
 
 ## Indoors and outdoors
 

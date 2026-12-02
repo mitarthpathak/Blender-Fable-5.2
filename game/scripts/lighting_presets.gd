@@ -1,9 +1,14 @@
 class_name LightingPresets
 extends Node
 ## Time of day and weather for free roam, applied on top of what main.gd sets
-## up. Four times (03:00, 06:00, 10:00, 17:00) by two weathers (clear, foggy)
-## make eight looks, each a LightingPreset resource in res://presets/ that can
-## be tuned by hand in the inspector. docs/TIME_WEATHER.md describes them.
+## up. Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by two weathers
+## (clear, foggy) make twelve looks, each a LightingPreset resource in
+## res://presets/ that can be tuned by hand in the inspector.
+## docs/TIME_WEATHER.md describes them.
+##
+## The sun stands where it really would: late October at 42 degrees north
+## (sun_angles()). Between two daylight times with the clock running it
+## follows the real sun path, not a straight blend of the two.
 ##
 ## main.gd creates this node with LightingPresets.attach(self) and calls
 ## apply() at the end of set_quality(), so the look survives a quality change.
@@ -23,9 +28,9 @@ extends Node
 ## --preset-shots [--views=a,b] [--presets=id,id] [--out=dir] [--frames=n],
 ## --env=prop:value,... to override Environment properties for experiments.
 
-const TIMES := [3.0, 6.0, 10.0, 17.0]
-const TIME_IDS := ["0300", "0600", "1000", "1700"]
-const TIME_LABELS := ["03:00", "06:00", "10:00", "17:00"]
+const TIMES := [3.0, 6.0, 10.0, 13.0, 17.0, 20.0]
+const TIME_IDS := ["0300", "0600", "1000", "1300", "1700", "2000"]
+const TIME_LABELS := ["03:00", "06:00", "10:00", "13:00", "17:00", "20:00"]
 const WEATHERS := ["clear", "foggy"]
 ## Looks from before the matrix, still accepted from old settings files and command lines.
 const ALIASES := {"night": "0300_foggy", "foggy_day": "1000_foggy", "dusk": "1700_foggy", "clear_day": "1000_clear"}
@@ -38,6 +43,14 @@ const FADE_SECONDS := 4.0
 const SECONDS_PER_HOUR := 120.0
 ## How fast the town's clouds drift, in sky noise tiles per second (scripts/sky.gdshader).
 const SKY_WIND := Vector2(0.0035, 0.0012)
+## The town's place and season for the sun: 42 degrees north, late October
+## (dead leaves everywhere), when the sun's declination is about -12 degrees.
+## The clocks are still on daylight time and the town lies east in its time
+## zone, so the sun is due south at about 12:15 by the clock: it rises about
+## 07:00 and sets about 17:35.
+const LATITUDE := 42.0
+const DECLINATION := -12.0
+const SOLAR_NOON := 12.25
 
 ## Fixed views for --preset-shots, in Godot axes (Blender x, z, -y).
 const SHOT_VIEWS := {
@@ -121,7 +134,7 @@ func _ready() -> void:
 		_look_selftest.call_deferred()
 
 
-## `-- --look-selftest`: fade through all eight looks, run the clock, toggle the
+## `-- --look-selftest`: fade through all twelve looks, run the clock, toggle the
 ## free camera and the menu. Prints TEST lines and quits; needs no rendering.
 func _look_selftest() -> void:
 	# A test must not change the player's settings (the clock below would save
@@ -150,6 +163,20 @@ func _look_selftest() -> void:
 			ok = ok and good
 			print("TEST look %s: reached %s, faded %s, key %.2f, street lights %s, lamps x%.1f" % [
 				id, _shown == want, mid_fade, key.light_energy, "on" if want.street_lights_on else "off", want.lamp_energy_scale])
+	# the sun: due south at 12:15, up at about 07:00 and down at about 17:35
+	var noon := sun_angles(SOLAR_NOON)
+	var rise := 0.0
+	var set := 0.0
+	for m in range(0, 24 * 60, 5):
+		var up := sun_angles(m / 60.0).x > 0.0
+		var was_up := sun_angles((m - 5) / 60.0).x > 0.0
+		if up and not was_up:
+			rise = m / 60.0
+		elif was_up and not up:
+			set = m / 60.0
+	var sun_ok := absf(noon.y - 180.0) < 0.5 and rise > 6.8 and rise < 7.2 and set > 17.4 and set < 17.8
+	ok = ok and sun_ok
+	print("TEST sun: noon %.1f deg up at azimuth %.1f, rises %.2f, sets %.2f: %s" % [noon.x, noon.y, rise, set, "PASS" if sun_ok else "FAIL"])
 	var start := time_hours
 	set_frozen(false, false)
 	await get_tree().create_timer(2.0).timeout
@@ -246,7 +273,7 @@ func _set_look_id(id: String) -> bool:
 	return true
 
 
-## The look on screen now: one of the eight presets, or a blend while fading
+## The look on screen now: one of the twelve presets, or a blend while fading
 ## or while the clock runs. (world.gd reads its fog values from this.)
 func preset() -> LightingPreset:
 	return _shown if _shown else presets[look_id()]
@@ -256,8 +283,9 @@ func _basis_of(p: LightingPreset) -> Basis:
 	return _model_key_basis if p.use_model_angle else p.key_basis()
 
 
-## The look for the current clock time and weather: one of the eight presets
-## exactly on the hour, a blend of the two nearest in between.
+## The look for the current clock time and weather: one of the twelve presets
+## exactly on the hour, a blend of the two nearest in between. Between two
+## daylight times the sun is put where it really is at that minute.
 func _target() -> Array:
 	var n := TIMES.size()
 	for i in n:
@@ -270,7 +298,10 @@ func _target() -> Array:
 			if into < 0.0005:
 				return [a, _basis_of(a)]
 			var b: LightingPreset = presets["%s_%s" % [TIME_IDS[(i + 1) % n], weather]]
-			return _mix(a, _basis_of(a), b, _basis_of(b), into / span)
+			var m := _mix(a, _basis_of(a), b, _basis_of(b), into / span)
+			if _sunlit(a) and _sunlit(b):
+				m[1] = sun_basis(time_hours)
+			return m
 	var p: LightingPreset = presets[look_id()]
 	return [p, _basis_of(p)]
 
@@ -324,7 +355,34 @@ func _start_fade() -> void:
 	_fade = 0.0
 
 
-## Jump to one of the four times (cross-faded).
+## Where the sun is at `hours` on the clock: [elevation, azimuth] in degrees,
+## azimuth clockwise from north (+X east, -Z north in Godot axes).
+static func sun_angles(hours: float) -> Vector2:
+	var lat := deg_to_rad(LATITUDE)
+	var dec := deg_to_rad(DECLINATION)
+	var hour_angle := deg_to_rad(15.0 * (fposmod(hours - SOLAR_NOON + 12.0, 24.0) - 12.0))
+	var el := asin(clampf(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(hour_angle), -1.0, 1.0))
+	var az := acos(clampf((sin(dec) - sin(el) * sin(lat)) / maxf(cos(el) * cos(lat), 0.000001), -1.0, 1.0))
+	if hour_angle > 0.0:
+		az = TAU - az
+	return Vector2(rad_to_deg(el), rad_to_deg(az))
+
+
+## The key light's turn for the sun at `hours` (as LightingPreset.key_basis).
+static func sun_basis(hours: float) -> Basis:
+	var a := sun_angles(hours)
+	var el := deg_to_rad(a.x)
+	var az := deg_to_rad(a.y)
+	var from := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
+	return Basis.looking_at(-from, Vector3.UP if absf(from.y) < 0.999 else Vector3.FORWARD)
+
+
+## A look lit by the sun itself (not the moon, not the glow before dawn).
+func _sunlit(p: LightingPreset) -> bool:
+	return not p.use_model_angle and sun_angles(p.time_hours).x > 0.0
+
+
+## Jump to one of the six times (cross-faded).
 func set_time(hours: float, save := true) -> void:
 	_start_fade()
 	time_hours = fposmod(hours, 24.0)
@@ -352,7 +410,7 @@ func set_frozen(value: bool, save := true) -> void:
 		_save_settings()
 
 
-## Show one of the eight looks at once, with no fade (screenshots, checks).
+## Show one of the twelve looks at once, with no fade (screenshots, checks).
 func set_preset(id: String, save := true) -> void:
 	if not _set_look_id(id):
 		return

@@ -64,7 +64,7 @@ func setup(feel_menu: FeelMenu) -> void:
 	_time_label.custom_minimum_size.x = 56
 	row.add_child(_time_label)
 	row = _row(grid, "Set time")
-	for h in [3.0, 6.0, 10.0, 17.0, 21.0]:
+	for h: float in LightingPresets.TIMES:
 		row.add_child(_small("%02d:00" % int(h), func() -> void: set_time(h)))
 	# weather and clock
 	row = _row(grid, "Weather")
