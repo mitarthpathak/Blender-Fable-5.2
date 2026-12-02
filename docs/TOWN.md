@@ -259,6 +259,17 @@ which way, three strands of barbed wire sagging between them (barbs every
 25 cm), snapped strands hanging, and a post down here and there with its wire
 trailing. It stops on tarmac, paving and buildings. Drawn to 70 m.
 
+## Mist in the wood
+
+Low mist lies in the dead wood (`wood_mist.gd`): soft sheets a little above
+the ground, from 6 m past the edge walls out to 75 m, thickest and widest in
+the hollows (ground lower than its surroundings 8 m round). Each sheet is a
+flat quad laid on the slope, its edge broken by a slowly drifting noise and
+faded where it meets the ground and the trunks, and close to the eye, so it
+never shows a hard line. It is lit like the rest of the scene, grey by day
+and dark at night. 900 sheets in one MultiMesh, no shadows, about 30 ms at
+load.
+
 ## Dumped at the wood's edge
 
 `game/scripts/world/fly_tipping.gd` leaves heaps of what people dumped where the
