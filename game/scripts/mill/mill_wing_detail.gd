@@ -73,6 +73,9 @@ static func build(mi: MillInterior, root: Node3D) -> void:
 	_decals(root, rng)
 	papers(root, _paper_spots, rng)
 	_posters(root)
+	for r: Array in ROOMS:
+		var top: float = G_TOP if float(r[1]) == F else U_TOP
+		PhotoTextures.cobwebs(root, r[2], r[3], r[4], r[5], top - 0.02, rng, 2)
 
 
 # --- Doors -------------------------------------------------------------------------------
@@ -109,9 +112,18 @@ static func _doorway(f: MillKit, d: Array, rng: RandomNumberGenerator) -> void:
 	var yaw := atan2(leaf_dir.x, leaf_dir.z) - PI / 2.0
 	var b := Basis(Vector3.UP, yaw)
 	var centre := hinge + leaf_dir * (leaf_w * 0.5) + dir_across * 0.02 + Vector3(0, 2.18 * 0.5 + 0.01, 0)
-	f.obox("varnish", Transform3D(b, centre), Vector3(leaf_w, 2.18, 0.045), DOOR_WOOD, true)
 	var glazed := rng.randf() < 0.5
-	if glazed:
+	if not glazed:
+		f.obox("varnish", Transform3D(b, centre), Vector3(leaf_w, 2.18, 0.045), DOOR_WOOD, true)
+	else:
+		# the leaf in four pieces around its pane (y 0.175..0.725 up from the leaf's
+		# middle, the middle 40% of its width), so the room shows through the glass
+		var gw := leaf_w * 0.4
+		var side_w := (leaf_w - gw) * 0.5
+		f.obox("varnish", Transform3D(b, centre + Vector3(0, (-1.09 + 0.175) * 0.5, 0)), Vector3(leaf_w, 1.265, 0.045), DOOR_WOOD, true)
+		f.obox("varnish", Transform3D(b, centre + Vector3(0, (0.725 + 1.09) * 0.5, 0)), Vector3(leaf_w, 0.365, 0.045), DOOR_WOOD, true)
+		for sd: float in [-1.0, 1.0]:
+			f.obox("varnish", Transform3D(b, centre + b * Vector3(sd * (gw + side_w) * 0.5, 0.45, 0)), Vector3(side_w, 0.55, 0.045), DOOR_WOOD, true)
 		f.obox("glass_clear", Transform3D(b, centre + Vector3(0, 0.45, 0)), Vector3(leaf_w * 0.4, 0.55, 0.05))
 		f.obox("varnish", Transform3D(b, centre + Vector3(0, 0.45 + 0.29, 0)), Vector3(leaf_w * 0.46, 0.04, 0.052), DOOR_WOOD * 0.85)
 		f.obox("varnish", Transform3D(b, centre + Vector3(0, 0.45 - 0.29, 0)), Vector3(leaf_w * 0.46, 0.04, 0.052), DOOR_WOOD * 0.85)
@@ -280,7 +292,7 @@ static func _treatment(f: MillKit, rng: RandomNumberGenerator) -> void:
 	# boxes and bottles on the cabinets
 	for c: Vector3 in [Vector3(23.4, F + 1.9, 146.6), Vector3(30.3, F + 1.9, 146.6)]:
 		for i in 3:
-			f.box("plywood", c + Vector3(i * 0.35, 0, 0), c + Vector3(i * 0.35 + 0.3, 0.18 + 0.06 * (i % 2), 0.28), Color(0.85, 0.82, 0.72))
+			f.box("cardboard", c + Vector3(i * 0.35, 0, 0), c + Vector3(i * 0.35 + 0.3, 0.18 + 0.06 * (i % 2), 0.28), Color(0.85, 0.82, 0.72))
 	_scale(f, Vector3(31.0, F, 147.2))
 	f.cylinder("painted", Vector3(32.6, F, 150.2), Vector3(0, 0.38, 0), 0.15, 12, Color(0.82, 0.82, 0.78), false, 0.17)
 	# a towel on the second room's sink, a coat on a hook
@@ -338,7 +350,8 @@ static func _lab(f: MillKit, rng: RandomNumberGenerator) -> void:
 		f.box("varnish", Vector3(32.9, float(e[0]), 139.36), Vector3(32.99, float(e[1]), 143.04), MillWing.WOOD_TOP)
 	f.box("varnish", Vector3(32.82, U + 0.88, 139.4), Vector3(32.99, U + 0.9, 143.0), MillWing.WOOD_TOP)
 	for i in 5:
-		f.box("plaster", Vector3(32.95, U + 1.4 + i * 0.12, 139.8 + i * 0.4), Vector3(32.97, U + 1.41 + i * 0.12, 140.6 + i * 0.5), Color(0.55, 0.6, 0.56))
+		# chalk on the room side of the board (the board's face is x 32.92)
+		f.box("plaster", Vector3(32.912, U + 1.4 + i * 0.12, 139.8 + i * 0.4), Vector3(32.919, U + 1.41 + i * 0.12, 140.6 + i * 0.5), Color(0.55, 0.6, 0.56))
 	var pc := Vector3(27.0, U, 139.6)
 	f.box("painted", pc + Vector3(-0.35, 0.72, -0.25), pc + Vector3(0.35, 0.76, 0.25), Color(0.3, 0.3, 0.3), true)
 	for sx: float in [-0.3, 0.3]:
@@ -354,13 +367,13 @@ static func _lab(f: MillKit, rng: RandomNumberGenerator) -> void:
 			[Color(0.2, 0.3, 0.5), Color(0.5, 0.15, 0.12), Color(0.2, 0.4, 0.25)][i] as Color)
 	MillWing.chair(f, Vector3(31.3, U + 0.04, 144.8), 2.6, 1.5)
 	for i in 4:
-		f.box("plywood", Vector3(21.2 + i * 1.6, U, 144.9), Vector3(21.7 + i * 1.6, U + 0.35, 145.3), Color(0.7, 0.6, 0.45))
+		f.box("cardboard", Vector3(21.2 + i * 1.6, U, 144.9), Vector3(21.7 + i * 1.6, U + 0.35, 145.3), Color(0.7, 0.6, 0.45))
 	_papers(f, rng, Vector3(29.0, U, 140.5), 1.6, 6)
 
 
 static func _office(f: MillKit, rng: RandomNumberGenerator) -> void:
 	for i in 4:
-		f.box("plywood", Vector3(36.6, U + i * 0.3, 139.0), Vector3(37.3, U + i * 0.3 + 0.28, 139.5), Color(0.72, 0.62, 0.46), i == 0)
+		f.box("cardboard", Vector3(36.6, U + i * 0.3, 139.0), Vector3(37.3, U + i * 0.3 + 0.28, 139.5), Color(0.72, 0.62, 0.46), i == 0)
 	_papers(f, rng, Vector3(35.0, U + 0.765, 142.3), 0.5, 4)
 	_papers(f, rng, Vector3(34.8, U, 143.8), 0.8, 5)
 	_bin(f, Vector3(34.2, U, 142.2), false)
@@ -377,7 +390,7 @@ static func _records(f: MillKit, rng: RandomNumberGenerator) -> void:
 		f.box("painted", sl + Vector3(-0.22, 0.3 + i * 0.3, -0.18 + i * 0.07), sl + Vector3(0.22, 0.33 + i * 0.3, 0.02 + i * 0.07), Color(0.6, 0.6, 0.58))
 	for i in 5:
 		var p := Vector3(21.7 + (i % 2) * 0.1, U, 150.0 + i * 0.9)
-		f.obox("plywood", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), p + Vector3(0, 0.14, 0)), Vector3(0.35, 0.28, 0.45), Color(0.72, 0.64, 0.48))
+		f.obox("cardboard", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), p + Vector3(0, 0.14, 0)), Vector3(0.35, 0.28, 0.45), Color(0.72, 0.64, 0.48))
 	_papers(f, rng, Vector3(23.3, U, 154.5), 0.4, 6)
 
 

@@ -341,6 +341,9 @@ func add_door(parent: Node3D, rect: Rect2, z: float, label: String) -> void:
 	k.box("iron", Vector3(w - 0.9, 0.95, 0.05), Vector3(w - 0.1, 1.0, 0.09), Color(0.7, 0.66, 0.6))
 	k.box("painted", Vector3(0.3, h - 0.55, -0.035), Vector3(w - 0.3, h - 0.25, -0.03), Color(0.62, 0.12, 0.08))
 	k.build(pivot, "leaf", true)
+	for side: float in [-1.0, 1.0]:
+		PhotoTextures.card(pivot, "steel_door.png", Vector3(w * 0.5 + 0.01, h * 0.5, side * 0.031), Basis(Vector3.UP, 0.0 if side > 0 else PI),
+			Vector2(w - 0.02, h), 1, 0, false)
 	var body := AnimatableBody3D.new()
 	body.sync_to_physics = false
 	var shape := CollisionShape3D.new()

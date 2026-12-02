@@ -75,6 +75,7 @@ func build() -> void:
 	rng.seed = 2026
 	_find_meshes()
 	stats["photo_textures"] = PhotoTextures.apply_town(town)   # wet asphalt, clapboard siding (photo_textures.gd)
+	stats["window_photos"] = WindowAtlas.apply(town)            # curtains, blinds, boarded windows (window_atlas.gd)
 	open_mill_road()
 	CountyRoad.attach(self)             # the road down to the mill: fixed and filled in (county_road.gd)
 	mill_outside()
@@ -208,6 +209,7 @@ func mill_outside() -> void:
 		for i in 26:
 			grass.append(plant(Vector3(wx + (0.2 if wx < 0 else -0.2) * rng.randf(), Y_YARD, rng.randf_range(121.4, 136.8)), 1.2))
 	scatter(_weed_mesh, weeds, "mill_yard_weeds")
+	stats["mill_yard_weed_cards"] = PhotoTextures.weed_cards(self, weeds, rng, "mill_yard_weed_cards", 0.6)
 	scatter(_grass_mesh, grass, "mill_yard_grass")
 	# broken brick heaped where the walls shed it
 	var k := MillKit.new()
@@ -227,21 +229,14 @@ func mill_outside() -> void:
 
 
 func _ivy(foot: Vector3, height: float) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _ivy_tex
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.45
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 0.8
-	mat.albedo_color = Color(0.62, 0.62, 0.5)            # late October: dull, half the leaves turned
 	var y := 0.0
 	while y < height:
-		var w := lerpf(2.2, 0.9, y / height) * rng.randf_range(0.8, 1.2)
+		var w := lerpf(1.6, 0.9, y / height) * rng.randf_range(0.8, 1.2)
 		var quad := QuadMesh.new()
-		quad.size = Vector2(w, 1.3)
+		quad.size = Vector2(w, 1.5)
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad
-		mi.material_override = mat
+		mi.material_override = PhotoTextures.atlas_card("ivy_atlas.png", 2, rng.randi_range(0, 3), true)   # gen/ivy_atlas.png
 		mi.position = foot + Vector3(rng.randf_range(-0.4, 0.4), y + 0.65, -0.02 - rng.randf() * 0.03)
 		mi.rotation.z = rng.randf_range(-0.25, 0.25)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -601,6 +596,7 @@ func town_details() -> void:
 				decal("puddle.png", p + out * 0.35, Vector3.DOWN, 0.6, rng.randf_range(1.4, 2.6), 0.3,
 					Color(1, 1, 1, 0.85), along, 45.0)
 	scatter(_weed_mesh, weeds, "kerb_weeds")
+	stats["kerb_weed_cards"] = PhotoTextures.weed_cards(self, weeds, rng, "kerb_weed_cards", 0.5)
 	scatter(_grass_mesh, grass, "kerb_grass")
 	# sidewalks, road and lawns: sample the town and dress what is found there
 	var counts := {"ground_sidewalks": 0, "ground_road": 0, "ground_lawns": 0}
