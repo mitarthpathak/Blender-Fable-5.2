@@ -99,6 +99,25 @@ static func material(key: String) -> Material:
 				m.metallic_specular = 0.35
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			"window_day":              # the east wing's windows: bright with day, dim blue at night (MillInterior._follow_sky)
+				m.albedo_texture = load(TEX + "glass_dirty_diff.png")
+				m.albedo_color = Color(0.2, 0.22, 0.24)
+				m.emission_enabled = true
+				m.emission = Color(0.12, 0.15, 0.22)
+				m.emission_energy_multiplier = 0.25
+				m.emission_texture = load(TEX + "glass_dirty_diff.png")
+				m.roughness = 0.3
+				m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			"curtain":                 # thin curtains with the day showing through them
+				m.albedo_texture = load(TEX + "fabric_diff.png")
+				m.albedo_color = Color(0.86, 0.78, 0.62)
+				m.emission_enabled = true
+				m.emission = Color(1.0, 0.86, 0.66)
+				m.emission_energy_multiplier = 0.0
+				m.emission_texture = load(TEX + "fabric_diff.png")
+				m.roughness = 0.95
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.uv1_scale = Vector3(2.0, 2.0, 2.0)
 			"glass_broken":            # a pane with the night behind it
 				m.albedo_color = Color(0.06, 0.07, 0.09)
 				m.emission_enabled = true
@@ -380,7 +399,7 @@ func build(parent: Node3D, label: String, shadows := true) -> Array[MeshInstance
 		mi.mesh = mesh
 		mi.layers = MillInterior.LAYER
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-		if not shadows or key in ["glass", "glass_clear", "glass_broken", "bulb", "red_lamp", "dark"]:
+		if not shadows or key in ["glass", "glass_clear", "glass_broken", "window_day", "bulb", "red_lamp", "dark"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		out.append(mi)

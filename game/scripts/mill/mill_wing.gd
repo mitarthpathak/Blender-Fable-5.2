@@ -189,7 +189,7 @@ static func _window(mi: MillInterior, k: MillKit, f: MillKit, root: Node3D, yaw:
 	var h := 1.7
 	var y := floor_y + 1.0 + h * 0.5
 	var c := Vector3(along, y, Z0) if yaw == 0.0 else Vector3(X1, y, along)
-	k.obox("glass", Transform3D(b, c + b * Vector3(0, 0, -0.24)), Vector3(width, h, 0.02))
+	k.obox("window_day", Transform3D(b, c + b * Vector3(0, 0, -0.24)), Vector3(width, h, 0.02))
 	for side: float in [-1.0, 1.0]:
 		k.obox("painted", Transform3D(b, c + b * Vector3(side * (width * 0.5 - 0.03), 0, -0.2)), Vector3(0.06, h, 0.1), CREAM)
 	k.obox("painted", Transform3D(b, c + b * Vector3(0, h * 0.5 - 0.03, -0.2)), Vector3(width, 0.06, 0.1), CREAM)
@@ -210,11 +210,11 @@ static func _window(mi: MillInterior, k: MillKit, f: MillKit, root: Node3D, yaw:
 		for i in n:
 			var x := lerpf(x_out, x_in, (i + 0.5) / n)
 			var fold := 0.025 if i % 2 == 0 else -0.025
-			f.obox("linen", Transform3D(b * Basis(Vector3.UP, fold * 6.0), c + b * Vector3(x, (top + bottom) * 0.5, 0.12 + fold)),
-				Vector3(0.1, top - bottom, 0.012), Color(0.86, 0.78, 0.62))
+			f.obox("curtain", Transform3D(b * Basis(Vector3.UP, fold * 6.0), c + b * Vector3(x, (top + bottom) * 0.5, 0.12 + fold)),
+				Vector3(0.1, top - bottom, 0.012))
 	var light := MillBuild.omni(root, c + b * Vector3(0, 0.2, 1.1), DAY, 0.1, 6.5)
 	light.light_specular = 0.3
-	mi.window_lights.append([light, 0.08, 1.3])
+	mi.window_lights.append([light, 0.08, 2.0])
 
 
 # --- Furniture ----------------------------------------------------------------------------

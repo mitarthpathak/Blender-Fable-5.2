@@ -900,6 +900,10 @@ func _follow_sky() -> void:
 	var glass := MillKit.material("glass") as StandardMaterial3D
 	glass.emission = Color(0.10, 0.13, 0.18).lerp(Color(0.55, 0.56, 0.54), day)
 	glass.emission_energy_multiplier = lerpf(0.55, 1.1, day)
+	var win := MillKit.material("window_day") as StandardMaterial3D
+	win.emission = Color(0.12, 0.15, 0.22).lerp(Color(0.95, 0.95, 0.92), day)
+	win.emission_energy_multiplier = lerpf(0.25, 3.0, day)
+	(MillKit.material("curtain") as StandardMaterial3D).emission_energy_multiplier = lerpf(0.0, 0.55, day)
 
 
 func _update_flickers() -> void:
