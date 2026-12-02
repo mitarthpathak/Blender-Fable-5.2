@@ -2,7 +2,7 @@ class_name DevMode
 extends VBoxContainer
 ## Dev Mode: the pause menu's tool page (Esc > Dev Mode, or F10 at any time).
 ##
-## Time of day (slider and the four set times), weather, freeze the clock,
+## Time of day (slider and the six set times), weather, freeze the clock,
 ## brightness, graphics Low / High, game speed, free camera, put the player
 ## where the free camera is, teleport to fixed places, infinite stamina, FPS
 ## counter, hide the HUD, and debug views (unshaded, lighting, overdraw).
@@ -68,9 +68,10 @@ func setup(feel_menu: FeelMenu) -> void:
 		row.add_child(_small("%02d:00" % int(h), func() -> void: set_time(h)))
 	# weather and clock
 	row = _row(grid, "Weather")
-	for w in ["clear", "foggy"]:
-		var b := _small(w.capitalize(), func() -> void: set_weather(w))
+	for w: String in LightingPresets.WEATHER_CHOICES:
+		var b := _small(LightingPresets.WEATHER_LABELS[w], func() -> void: set_weather(w))
 		b.toggle_mode = true
+		b.set_meta("weather", w)
 		_weather_buttons.append(b)
 		row.add_child(b)
 	row = _row(grid, "Clock")
@@ -214,7 +215,7 @@ func sync() -> void:
 		_time_slider.value = h
 		_time_label.text = p.call("clock_text")
 		for b in _weather_buttons:
-			b.set_pressed_no_signal(b.text.to_lower() == p.get("weather"))
+			b.set_pressed_no_signal(b.get_meta("weather", "") == p.get("weather"))
 		_freeze.set_pressed_no_signal(p.get("frozen"))
 	for b in _quality_buttons:
 		b.set_pressed_no_signal(b.text.to_lower() == feel.main.get("quality"))

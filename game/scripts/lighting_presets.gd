@@ -1,10 +1,11 @@
 class_name LightingPresets
 extends Node
 ## Time of day and weather for free roam, applied on top of what main.gd sets
-## up. Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by two weathers
-## (clear, foggy) make twelve looks, each a LightingPreset resource in
-## res://presets/ that can be tuned by hand in the inspector.
-## docs/TIME_WEATHER.md describes them.
+## up. Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by three weathers
+## (Sunny, Normal, Foggy) make eighteen looks. Sunny ("clear") and Foggy are
+## LightingPreset resources in res://presets/ that can be tuned by hand in the
+## inspector; Normal is made from the two at load (normal_of()): some of the
+## fog and haze, more cloud, a softer sun. docs/TIME_WEATHER.md describes them.
 ##
 ## The sun stands where it really would: late October at 42 degrees north
 ## (sun_angles()). Between two daylight times with the clock running it
@@ -32,6 +33,11 @@ const TIMES := [3.0, 6.0, 10.0, 13.0, 17.0, 20.0]
 const TIME_IDS := ["0300", "0600", "1000", "1300", "1700", "2000"]
 const TIME_LABELS := ["03:00", "06:00", "10:00", "13:00", "17:00", "20:00"]
 const WEATHERS := ["clear", "foggy"]
+## The weathers to choose from, in menu order; "normal" has no files.
+const WEATHER_CHOICES := ["clear", "normal", "foggy"]
+const WEATHER_LABELS := {"clear": "Sunny", "normal": "Normal", "foggy": "Foggy"}
+## How far Normal sits from Sunny towards Foggy.
+const NORMAL_MIX := 0.3
 ## Looks from before the matrix, still accepted from old settings files and command lines.
 const ALIASES := {"night": "0300_foggy", "foggy_day": "1000_foggy", "dusk": "1700_foggy", "clear_day": "1000_clear"}
 const CHECK_LOOK := "0300_foggy"
@@ -111,6 +117,7 @@ func _ready() -> void:
 	for t in TIME_IDS:
 		for w in WEATHERS:
 			presets["%s_%s" % [t, w]] = load("res://presets/%s_%s.tres" % [t, w])
+		presets["%s_normal" % t] = normal_of(presets["%s_clear" % t], presets["%s_foggy" % t])
 	_setup_input()
 	_capture_base()
 	outdoor = not get_tree().get_nodes_in_group("outdoor_world").is_empty()
@@ -134,7 +141,7 @@ func _ready() -> void:
 		_look_selftest.call_deferred()
 
 
-## `-- --look-selftest`: fade through all twelve looks, run the clock, toggle the
+## `-- --look-selftest`: fade through all eighteen looks, run the clock, toggle the
 ## free camera and the menu. Prints TEST lines and quits; needs no rendering.
 func _look_selftest() -> void:
 	# A test must not change the player's settings (the clock below would save
@@ -144,7 +151,7 @@ func _look_selftest() -> void:
 	set_frozen(true, false)
 	var ok := true
 	for tid in TIME_IDS:
-		for w in WEATHERS:
+		for w in WEATHER_CHOICES:
 			var id := "%s_%s" % [tid, w]
 			set_weather(w, false)
 			set_time(TIMES[TIME_IDS.find(tid)], false)
@@ -163,6 +170,22 @@ func _look_selftest() -> void:
 			ok = ok and good
 			print("TEST look %s: reached %s, faded %s, key %.2f, street lights %s, lamps x%.1f" % [
 				id, _shown == want, mid_fade, key.light_energy, "on" if want.street_lights_on else "off", want.lamp_energy_scale])
+	# Normal sits between Sunny and Foggy in every way that matters, at every time
+	var between := true
+	for tid in TIME_IDS:
+		var c: LightingPreset = presets[tid + "_clear"]
+		var f: LightingPreset = presets[tid + "_foggy"]
+		var n: LightingPreset = presets[tid + "_normal"]
+		for prop: String in ["outdoor_distance_fog_density", "outdoor_volumetric_fog_density", "distance_fog_density", "outdoor_ambient_energy"]:
+			var lo := minf(c.get(prop), f.get(prop)) - 0.0001
+			var hi := maxf(c.get(prop), f.get(prop)) + 0.0001
+			if n.get(prop) < lo or n.get(prop) > hi:
+				between = false
+				print("TEST normal %s: %s %.4f is outside sunny %.4f .. foggy %.4f" % [tid, prop, n.get(prop), c.get(prop), f.get(prop)])
+		if n.sky_clouds < c.sky_clouds:
+			between = false
+	ok = ok and between
+	print("TEST normal weather between sunny and foggy at all six times, cloudier than sunny: %s" % ("PASS" if between else "FAIL"))
 	# the sun: due south at 12:15, up at about 07:00 and down at about 17:35
 	var noon := sun_angles(SOLAR_NOON)
 	var rise := 0.0
@@ -338,6 +361,39 @@ func _mix(a: LightingPreset, basis_a: Basis, b: LightingPreset, basis_b: Basis, 
 	return [m, Basis(q)]
 
 
+## Normal weather for one time, from its Sunny and Foggy looks: NORMAL_MIX of
+## the way to Foggy (some haze, a little fog in the distance), then a sky
+## half covered in cloud and a sun that is a little softer for it. Sunny's
+## shadows stay on by day; lights and lamps are Sunny's.
+static func normal_of(clear: LightingPreset, foggy: LightingPreset) -> LightingPreset:
+	var m := LightingPreset.new()
+	for info in clear.get_property_list():
+		if not (info["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var prop: String = info["name"]
+		var va = clear.get(prop)
+		var vb = foggy.get(prop)
+		if va is float or va is int:
+			m.set(prop, lerpf(va, vb, NORMAL_MIX))
+		elif va is Color:
+			m.set(prop, (va as Color).lerp(vb, NORMAL_MIX))
+		else:
+			m.set(prop, va)
+	for prop: String in ["street_lights_on", "street_energy_scale", "porch_lights_on", "porch_energy_scale",
+			"lamp_energy_scale", "window_glow_scale", "key_elevation_deg", "key_azimuth_deg", "use_model_angle", "time_hours"]:
+		m.set(prop, clear.get(prop))
+	m.weather = "normal"
+	m.display_name = clear.display_name.replace("Clear", "Normal")
+	m.key_shadows = clear.key_shadows
+	m.sky_gradient = clear.sky_gradient or foggy.sky_gradient
+	# more cloud, and the sun a little veiled by it
+	m.sky_clouds = clampf(maxf(clear.sky_clouds, foggy.sky_clouds * 0.5) + 0.25, 0.0, 0.85)
+	m.sky_sun_disc = clear.sky_sun_disc * 0.6
+	m.sky_stars = clear.sky_stars * 0.5
+	m.key_angular_distance = maxf(m.key_angular_distance, clear.key_angular_distance * 2.0)
+	return m
+
+
 func _show_target() -> void:
 	var t := _target()
 	_shown = t[0]
@@ -393,7 +449,7 @@ func set_time(hours: float, save := true) -> void:
 
 
 func set_weather(w: String, save := true) -> void:
-	if not w in WEATHERS:
+	if not w in WEATHER_CHOICES:
 		return
 	_start_fade()
 	weather = w
@@ -737,7 +793,7 @@ func _load_settings() -> void:
 		if config.has_section_key(SECTION, "time"):
 			time_hours = fposmod(float(config.get_value(SECTION, "time", time_hours)), 24.0)
 			var w := String(config.get_value(SECTION, "weather", weather))
-			weather = w if w in WEATHERS else weather
+			weather = w if w in WEATHER_CHOICES else weather
 		elif config.has_section_key(SECTION, "preset"):
 			_set_look_id(String(config.get_value(SECTION, "preset", "")))      # a file from before the matrix
 		frozen = bool(config.get_value(SECTION, "frozen", frozen))
@@ -750,7 +806,7 @@ func _load_settings() -> void:
 		elif arg.begins_with("--time="):
 			time_hours = fposmod(float(arg.get_slice("=", 1)), 24.0)
 			frozen = true
-		elif arg.begins_with("--weather=") and arg.get_slice("=", 1) in WEATHERS:
+		elif arg.begins_with("--weather=") and arg.get_slice("=", 1) in WEATHER_CHOICES:
 			weather = arg.get_slice("=", 1)
 		elif arg == "--clock":
 			frozen = false
@@ -849,7 +905,7 @@ func toggle_panel() -> void:
 
 
 func _toast_look() -> void:
-	_show_toast("%s  %s" % [TIME_LABELS[_nearest_time()], weather.capitalize()])
+	_show_toast("%s  %s" % [TIME_LABELS[_nearest_time()], WEATHER_LABELS.get(weather, weather.capitalize())])
 
 
 func _sync_ui() -> void:
@@ -859,7 +915,7 @@ func _sync_ui() -> void:
 	for i in _time_buttons.size():
 		_time_buttons[i].set_pressed_no_signal(i == nearest)
 	for i in _weather_buttons.size():
-		_weather_buttons[i].set_pressed_no_signal(WEATHERS[i] == weather)
+		_weather_buttons[i].set_pressed_no_signal(WEATHER_CHOICES[i] == weather)
 	for i in _quality_buttons.size():
 		_quality_buttons[i].set_pressed_no_signal(["low", "high"][i] == main.quality)
 	_freeze.set_pressed_no_signal(frozen)
@@ -933,8 +989,8 @@ func _build_ui() -> void:
 		_time_buttons.append(_toggle_button(row, TIME_LABELS[i], set_time.bind(TIMES[i])))
 
 	row = _row(box, "Weather")
-	for w in WEATHERS:
-		_weather_buttons.append(_toggle_button(row, w.capitalize(), set_weather.bind(w)))
+	for w: String in WEATHER_CHOICES:
+		_weather_buttons.append(_toggle_button(row, WEATHER_LABELS[w], set_weather.bind(w)))
 
 	row = _row(box, "Clock")
 	_freeze = CheckBox.new()
@@ -1023,7 +1079,7 @@ func _preset_shots() -> void:
 	camera.make_current()
 	var quality: String = main.quality
 	for tid in TIME_IDS:
-		for w in WEATHERS:
+		for w in WEATHER_CHOICES:
 			var id := "%s_%s" % [tid, w]
 			if not only_presets.is_empty() and not id in only_presets:
 				continue
