@@ -93,10 +93,13 @@ func _ready() -> void:
 		_strip_house($House)
 		HouseLights.apply($House)
 	if has_node("Town"):
+		if not Engine.is_editor_hint():
+			WorldPass.add_mill_lamps($Town)     # two more lamps down the county road
 		_setup_lights($Town)
 	if Engine.is_editor_hint():
 		return
 	var town: Node3D = $Town
+	_make_house_fills()
 	var stats := _setup_town(town)
 	_add_view_cameras()
 	_make_halos()
@@ -110,6 +113,7 @@ func _ready() -> void:
 	_life.setup(_street_lights)
 	_noise.frequency = 1.0
 	MillInterior.attach(self)           # the way into the mill, and its inside (scripts/mill/)
+	WorldPass.attach(self)              # detail, cars, the open Mill Road (scripts/world/)
 	print("town ready: %d collision bodies, %d meshes kept, %d instanced into %d multimeshes (%d of them culled chunks), %d street lights" % [
 		stats["bodies"], stats["meshes"], stats["instanced"], stats["multimeshes"], stats.get("chunks", 0), _street_lights.size()])
 	var args := OS.get_cmdline_user_args()
@@ -203,10 +207,47 @@ func _setup_lights(town: Node) -> void:
 			lamp.light_bake_mode = Light3D.BAKE_DYNAMIC
 
 
+## Moonlight bounced round the house's rooms, as world.tscn has for the house
+## world (world.gd). The town scene had none, so on High (SDFGI reads no sky
+## out here) the rooms away from a lamp, the landing above all, went black.
+## Position, energy, reach.
+const HOUSE_FILLS := {
+	"FillBedroom": [Vector3(5.1, 4.95, -1.7), 0.3, 4.2], "FillBathroom": [Vector3(5.0, 4.95, -6.3), 0.22, 3.4],
+	"FillLiving": [Vector3(4.6, 1.95, -2.3), 0.16, 3.6], "FillKitchen": [Vector3(4.4, 1.95, -6.4), 0.14, 3.2],
+	"FillLanding": [Vector3(1.2, 5.0, -4.2), 0.2, 4.6], "FillUtility": [Vector3(3.37, 4.95, -5.32), 0.12, 2.4],
+}
+var _fills := {}                     # OmniLight3D -> its full energy
+
+
+func _make_house_fills() -> void:
+	for n in HOUSE_FILLS:
+		var f: Array = HOUSE_FILLS[n]
+		var l := OmniLight3D.new()
+		l.name = n
+		l.position = f[0]
+		l.light_color = Color(0.5, 0.64, 1.0)
+		l.light_energy = 0.0          # set every frame below; never a "lamp" to the presets
+		l.light_specular = 0.0
+		l.light_bake_mode = Light3D.BAKE_DISABLED
+		l.shadow_enabled = false
+		l.omni_range = f[2]
+		l.omni_attenuation = 0.8
+		l.add_to_group("night_fill")
+		add_child(l)
+		_fills[l] = f[1]
+
+
+func _update_fills() -> void:
+	var level := 1.0 if _quality == "high" else 0.25
+	for l in _fills:
+		(l as Light3D).light_energy = _fills[l] * level * float((l as Node).get_meta("preset_scale", 1.0))
+
+
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	_time += delta
+	_update_fills()
 	for i in _flicker.size():
 		# A failing lamp: long steady stretches, buzzing dips, the odd blackout.
 		var lamp := _flicker[i]
@@ -454,6 +495,14 @@ func _setup_town(town: Node3D) -> Dictionary:
 				if water and water.resource_name == "puddle":
 					water.metallic_specular = 0.22
 					water.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # no direct highlight; the sky still reflects
+				elif water and water.resource_name == "decal_oil":
+					# Oil stains came out near-mirrors (roughness 0.12..0.2, full specular):
+					# by day they reflected the unfogged sky as glowing white patches on
+					# the road. A dull oily sheen instead.
+					water.roughness_texture = null
+					water.roughness = 0.5
+					water.metallic_specular = 0.3
+					water.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		if n.begins_with("ground_lawns"):
 			_lawn_material(mi)
 		if _starts(n, TRIMESH_PREFIXES):
@@ -604,6 +653,25 @@ func _walk(player: CharacterBody3D, yaw: float, seconds: float, stop: Callable =
 		await get_tree().physics_frame
 
 
+## Walks towards a point on the ground (x and z only), turning to it as it goes.
+## True once within half a metre, false if the time runs out first.
+func _walk_to(player: CharacterBody3D, target: Vector3, seconds: float) -> bool:
+	Input.action_press("move_forward")
+	var arrived := false
+	for i in int(seconds * 60.0):
+		var d := target - player.global_position
+		d.y = 0.0
+		if d.length() < 0.5:
+			arrived = true
+			break
+		player.face(atan2(-d.x, -d.z))
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	for i in 10:
+		await get_tree().physics_frame
+	return arrived
+
+
 ## What the player runs into if it keeps walking forward: a name for test output.
 func _blocker(player: CharacterBody3D) -> String:
 	Input.action_press("move_forward")
@@ -656,8 +724,21 @@ func _self_test() -> void:
 	await _walk(player, south, 32.0, func() -> bool: return player.global_position.z >= 56.5)
 	var mill_stop := player.global_position.z
 	var mill_blocker: String = await _blocker(player)
-	print("TEST Mill Road: stopped at z=%.1f against %s (the crashed pickup's side is at about 52.4 on this line, the barriers at 55.8)" % [
-		mill_stop, mill_blocker])
+	print("TEST Mill Road open to the county road: walked to z=%.1f, blocked by %s (want 56.5 and nothing): %s" % [
+		mill_stop, mill_blocker, "PASS" if mill_stop >= 56.4 and mill_blocker == "nothing" else "FAIL"])
+	# On down the road, all the way to the mill: through where the barricade was,
+	# down the county road, through the north gate (both leaves open) into the yard.
+	# The mill's dispatch pickup is parked on the county road at x 0.2..3.9,
+	# z 97..103, so keep to the east lane past it, then turn in at the gate.
+	player.global_position = Vector3(2.6, -0.5, 50.0)
+	for leg: Vector3 in [Vector3(2.6, 0, 58.0), Vector3(6.2, 0, 70.0), Vector3(6.2, 0, 108.0), Vector3(2.5, 0, 116.0), Vector3(2.5, 0, 126.5)]:
+		if not await _walk_to(player, leg, 30.0):
+			break
+	var reached := player.global_position
+	print("TEST Mill Road to the mill yard on foot: reached z=%.1f y=%.2f (yard is z 121..137, y -3.19): %s" % [
+		reached.z, reached.y, "PASS" if reached.z >= 125.5 and absf(reached.y + 3.19) < 0.3 else "FAIL"])
+	if reached.z < 125.5:
+		print("TEST   blocked by %s" % await _blocker(player))
 	# Up a curb from the road onto the sidewalk.
 	player.global_position = Vector3(10.0, -0.5, 13.0)
 	await _walk(player, 0.0, 3.5)

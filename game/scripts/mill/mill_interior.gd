@@ -19,6 +19,7 @@ extends Node3D
 ##
 ## Command line (after `--`, with `--world=town`):
 ##   --mill-selftest   walk from the yard into the mill and through it, and out
+##   --wing-selftest   walk through the east wing, up its stairs, and out into the weaving shed
 ##   --mill-shots      screenshots inside [--out=dir] [--frames=n] [--views=a,b]
 
 const LAYER := 1
@@ -42,6 +43,18 @@ const VIEWS := {
 	"collapse": [Vector3(-22.0, -0.6, 168.0), Vector3(-37.0, 0.0, 177.0)],
 	"office": [Vector3(30.8, -0.8, 170.2), Vector3(35.0, -1.3, 180.0)],
 	"boiler": [Vector3(-14.0, -0.9, 176.0), Vector3(-19.3, -1.3, 182.7)],
+	# the east wing (MillWing)
+	"lobby": [Vector3(20.8, -0.85, 139.2), Vector3(33.0, -1.5, 143.6)],
+	"lobby_desk": [Vector3(26.8, -0.85, 145.9), Vector3(31.5, -1.4, 140.3)],
+	"wing_corridor": [Vector3(20.5, -0.85, 151.9), Vector3(33.0, -1.2, 151.9)],
+	"exam": [Vector3(24.6, -0.85, 150.3), Vector3(20.5, -1.7, 147.4)],
+	"ward": [Vector3(27.7, -0.85, 153.4), Vector3(31.0, -1.6, 156.5)],
+	"stairs": [Vector3(34.1, -0.85, 156.3), Vector3(36.2, 0.6, 149.4)],
+	"training": [Vector3(32.4, 2.95, 145.7), Vector3(21.0, 1.9, 139.8)],
+	"training_side": [Vector3(20.6, 2.95, 145.6), Vector3(30.5, 2.0, 139.2)],
+	"wing_office": [Vector3(33.6, 2.95, 145.8), Vector3(36.9, 2.2, 139.4)],
+	"records": [Vector3(25.2, 2.95, 149.1), Vector3(25.2, 2.1, 156.2)],
+	"staff": [Vector3(27.4, 2.95, 149.3), Vector3(31.5, 1.9, 155.6)],
 }
 
 var main: Node
@@ -125,6 +138,8 @@ func setup(world_root: Node3D) -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--mill-selftest" in args:
 		_self_test.call_deferred()
+	elif "--wing-selftest" in args:
+		_wing_test.call_deferred()
 	elif "--mill-shots" in args:
 		_shots.call_deferred()
 
@@ -569,7 +584,7 @@ func _make_lighting() -> void:
 	_env.background_color = Color(0.008, 0.01, 0.014)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(0.13, 0.15, 0.2)
-	_env.ambient_light_energy = 0.24
+	_env.ambient_light_energy = 0.4
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.6
@@ -774,7 +789,14 @@ func _process(delta: float) -> void:
 		inside_since += delta
 		_drone.volume_db = move_toward(_drone.volume_db, -8.0 if zone == "deep" else -16.0, delta * 20.0)
 		_dust.global_position = cam.global_position
+		# the eyes adjust: a step inside is dim, three seconds later you can see
+		var adapt := smoothstep(0.0, 3.0, inside_since)
+		_env.tonemap_exposure = _sky_exposure * lerpf(1.0, 1.25, adapt)
 		_update_flickers()
+		_sky_timer -= delta
+		if _sky_timer <= 0.0:
+			_sky_timer = 0.25
+			_follow_sky()
 		for s in swingers:
 			s.rotation.x = sin(_time * 0.41) * 0.035
 			s.rotation.z = sin(_time * 0.29 + 1.0) * 0.025
@@ -836,7 +858,8 @@ func _apply_quality(q: String) -> void:
 	_env.sdfgi_enabled = high and src != null and src.sdfgi_enabled
 	_env.ssr_enabled = high
 	_env.ssil_enabled = high
-	_env.tonemap_exposure = 1.6 if high else 1.5
+	_base_exposure = 1.8 if high else 1.7
+	_sky_timer = 0.0
 	for s in _shafts:
 		s.visible = not high
 	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -845,6 +868,42 @@ func _apply_quality(q: String) -> void:
 		var l := f["light"] as Light3D
 		if l is OmniLight3D and f["kind"] in ["bulb", "lamp"]:
 			l.shadow_enabled = high
+
+
+var _base_exposure := 1.8
+var _sky_exposure := 1.8           # what _follow_sky asks for; _process adds the eyes' adjustment
+var window_lights: Array = []        # [OmniLight3D, night energy, day energy]: daylight through windows (MillWing)
+var _sky_timer := 0.0
+
+
+## The light through the roof follows the time of day outside: cold moonlight
+## at night, grey daylight on an overcast day, warm low sun at dawn and dusk.
+## The ambient, the glow of the roof glass and the exposure (with the World
+## menu's brightness) follow too. Before, it was moonlight at any hour.
+func _follow_sky() -> void:
+	var presets := main.get_node_or_null("LightingPresets") if main else null
+	if presets == null:
+		_sky_exposure = _base_exposure
+		return
+	var p: LightingPreset = presets.call("preset")
+	var day := clampf(p.sky_sun_disc * 1.4, 0.0, 1.0)
+	var night_key := Color(0.55, 0.66, 1.0)
+	_moon.light_color = night_key.lerp(p.key_color, day)
+	_moon.light_energy = lerpf(1.8, clampf(p.key_energy * 2.0, 1.2, 3.4), day)
+	_env.ambient_light_color = Color(0.13, 0.15, 0.2).lerp(p.ambient_color, day)
+	_env.ambient_light_energy = lerpf(0.4, 0.62, day)
+	_env.background_color = Color(0.008, 0.01, 0.014).lerp(p.sky_horizon_color * 0.35, day)
+	_env.fog_light_color = Color(0.045, 0.05, 0.06).lerp(p.outdoor_distance_fog_color * 0.45, day)
+	_sky_exposure = _base_exposure * lerpf(1.0, 0.85, day) * float(presets.get("brightness"))
+	for w in window_lights:
+		(w[0] as Light3D).light_energy = lerpf(w[1], w[2], day)
+	var glass := MillKit.material("glass") as StandardMaterial3D
+	glass.emission = Color(0.10, 0.13, 0.18).lerp(Color(0.55, 0.56, 0.54), day)
+	glass.emission_energy_multiplier = lerpf(0.55, 1.1, day)
+	var win := MillKit.material("window_day") as StandardMaterial3D
+	win.emission = Color(0.12, 0.15, 0.22).lerp(Color(0.95, 0.95, 0.92), day)
+	win.emission_energy_multiplier = lerpf(0.25, 3.0, day)
+	(MillKit.material("curtain") as StandardMaterial3D).emission_energy_multiplier = lerpf(0.0, 0.55, day)
 
 
 func _update_flickers() -> void:
@@ -1069,6 +1128,63 @@ func _self_test() -> void:
 	print("TEST mill: back out down the steps to z=%.2f y=%.2f, zone %s, town shown %s: %s" % [
 		p.z, p.y, zone, town.visible, "PASS" if good else "FAIL"])
 	print("TEST mill-selftest passed: ", ok)
+	get_tree().quit()
+
+
+## Walks towards a point (x and z), turning to it as it goes; true once there.
+func _walk_to(target: Vector3, seconds: float) -> bool:
+	Input.action_press("move_forward")
+	var arrived := false
+	for i in int(seconds * 60.0):
+		var d := target - player.global_position
+		d.y = 0.0
+		if d.length() < 0.35:
+			arrived = true
+			break
+		player.face(atan2(-d.x, -d.z))
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	for i in 8:
+		await get_tree().physics_frame
+	return arrived
+
+
+## `-- --world=town --wing-selftest`: from the spinning hall through the door
+## into the east wing, along the corridor and up the stairs into the training
+## room; then back down and out through the vestibule into the weaving shed.
+func _wing_test() -> void:
+	for i in 30:
+		await get_tree().physics_frame
+	player = main.get("player")
+	var ok := true
+	await _place(Vector3(15.0, MillBuild.F + 0.1, 151.9))
+	var route := [["the door from the spinning hall", Vector3(21.0, 0, 151.9)], ["the stairwell door", Vector3(33.9, 0, 151.9)],
+		["the foot of the stairs", Vector3(34.1, 0, 156.2)], ["onto the bottom step", Vector3(36.2, 0, 156.2)],
+		["the top of the stairs", Vector3(36.2, 0, 148.4)], ["the upper corridor", Vector3(31.2, 0, 147.4)],
+		["the training room door", Vector3(31.2, 0, 145.6)], ["the training room", Vector3(31.0, 0, 140.2)]]
+	for leg: Array in route:
+		var got: bool = await _walk_to(leg[1], 20.0)
+		var p := player.global_position
+		print("TEST wing: to %s %s (at %.1f, %.2f, %.1f)" % [leg[0], "PASS" if got else "FAIL", p.x, p.y, p.z])
+		if not got:
+			ok = false
+			await _print_blocker()
+			break
+	var up := player.global_position.y
+	var upstairs := absf(up - MillWing.U) < 0.25
+	print("TEST wing: upstairs at y=%.2f (upper floor %.2f): %s" % [up, MillWing.U, "PASS" if upstairs else "FAIL"])
+	ok = ok and upstairs
+	# down again, and out the other way
+	await _place(Vector3(23.0, MillBuild.F + 0.1, 151.9))
+	for leg: Array in [["the vestibule", Vector3(22.8, 0, 155.6)], ["the weaving shed", Vector3(22.8, 0, 159.0)]]:
+		var got: bool = await _walk_to(leg[1], 15.0)
+		var p := player.global_position
+		print("TEST wing: to %s %s (at %.1f, %.2f, %.1f)" % [leg[0], "PASS" if got else "FAIL", p.x, p.y, p.z])
+		if not got:
+			ok = false
+			await _print_blocker()
+			break
+	print("TEST wing-selftest passed: %s" % ok)
 	get_tree().quit()
 
 

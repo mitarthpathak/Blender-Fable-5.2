@@ -23,8 +23,8 @@ const SECTION := "feel"
 const AUDIO := "res://assets/feel/audio/"
 ## Things that run without a person at the keyboard: no title screen for them.
 const TEST_ARGS := ["--selftest", "--town-selftest", "--shots", "--preset-shots", "--look-selftest", "--town-perf",
-	"--preset-check", "--mill-selftest", "--mill-shots", "--feel-selftest", "--feel-shots", "--no-title",
-	"--gfx-selftest", "--gfx-shots"]
+	"--preset-check", "--mill-selftest", "--wing-selftest", "--mill-shots", "--feel-selftest", "--feel-shots", "--no-title",
+	"--gfx-selftest", "--gfx-shots", "--physics-selftest"]
 const BASE_SENSITIVITY := 0.0025
 const STAMINA_SECONDS := 8.0       # a full run
 const STAMINA_BACK := 5.5          # seconds to recover fully, walking or standing

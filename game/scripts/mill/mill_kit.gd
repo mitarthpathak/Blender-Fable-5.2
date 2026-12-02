@@ -32,6 +32,14 @@ const SETS := {
 	"fabric": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.62, 0.58, 0.52)],
 	"plaster": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.58, 0.58, 0.54)],
 	"rubber": ["rubber_tiles_diff_1k.jpg", "rubber_tiles_nor_gl_1k.jpg", "rubber_tiles_arm_1k.jpg", 1.0, Color(0.30, 0.30, 0.30)],
+	# the east wing (MillWing): polished tile floors, cream walls over a teal dado,
+	# black plastic, chrome and pale cloth; the 6th value scales the roughness
+	"tile": ["concrete_pavement_diff_2k.jpg", "concrete_pavement_nor_gl_2k.jpg", "concrete_pavement_arm_2k.jpg", 2.4, Color(0.95, 0.9, 0.8), 0.45],
+	"wall_cream": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.92, 0.89, 0.8)],
+	"wall_teal": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.3, 0.46, 0.47), 0.7],
+	"plastic": ["plastic_dark_diff.png", "plastic_dark_nor.png", "plastic_dark_orm.png", 0.6, Color(1.0, 1.0, 1.0), 0.6],
+	"chrome": ["chrome_diff.png", "chrome_nor.png", "chrome_orm.png", 0.6, Color(0.9, 0.9, 0.9)],
+	"linen": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.95, 0.91, 0.82)],
 }
 
 static var _materials := {}       # key -> Material, shared by every kit
@@ -61,8 +69,10 @@ static func material(key: String) -> Material:
 		m.orm_texture = load(TEX + s[2])
 		m.vertex_color_use_as_albedo = true
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		if key == "fabric":
+		if key in ["fabric", "linen"]:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if s.size() > 5:
+			m.roughness = s[5]
 		mat = m
 	else:
 		var m := StandardMaterial3D.new()
@@ -89,6 +99,25 @@ static func material(key: String) -> Material:
 				m.metallic_specular = 0.35
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			"window_day":              # the east wing's windows: bright with day, dim blue at night (MillInterior._follow_sky)
+				m.albedo_texture = load(TEX + "glass_dirty_diff.png")
+				m.albedo_color = Color(0.2, 0.22, 0.24)
+				m.emission_enabled = true
+				m.emission = Color(0.12, 0.15, 0.22)
+				m.emission_energy_multiplier = 0.25
+				m.emission_texture = load(TEX + "glass_dirty_diff.png")
+				m.roughness = 0.3
+				m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			"curtain":                 # thin curtains with the day showing through them
+				m.albedo_texture = load(TEX + "fabric_diff.png")
+				m.albedo_color = Color(0.86, 0.78, 0.62)
+				m.emission_enabled = true
+				m.emission = Color(1.0, 0.86, 0.66)
+				m.emission_energy_multiplier = 0.0
+				m.emission_texture = load(TEX + "fabric_diff.png")
+				m.roughness = 0.95
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.uv1_scale = Vector3(2.0, 2.0, 2.0)
 			"glass_broken":            # a pane with the night behind it
 				m.albedo_color = Color(0.06, 0.07, 0.09)
 				m.emission_enabled = true
@@ -370,7 +399,7 @@ func build(parent: Node3D, label: String, shadows := true) -> Array[MeshInstance
 		mi.mesh = mesh
 		mi.layers = MillInterior.LAYER
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-		if not shadows or key in ["glass", "glass_clear", "glass_broken", "bulb", "red_lamp", "dark"]:
+		if not shadows or key in ["glass", "glass_clear", "glass_broken", "window_day", "bulb", "red_lamp", "dark"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		out.append(mi)

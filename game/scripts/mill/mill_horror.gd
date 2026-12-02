@@ -87,7 +87,7 @@ func zone_changed(was: String, now: String) -> void:
 			mi.play_at("rattle", Vector3(3.0, -0.5, 136.9), -6.0)
 			var lamp: SpotLight3D = mi.player.get("flashlight") if mi.player else null
 			if lamp and not lamp.visible:
-				mi.show_hint("It is very dark in here.      F  flashlight", 5.0))
+				mi.show_hint("Follow the lamps.      F  flashlight", 5.0))
 	if now == "deep" and was == "a" and _spot == "ledge" and _state == "standing":
 		_after(2.0, func() -> void: mi.play_at("steps_above", Vector3(-8.0, 7.5, 148.0), -2.0))
 

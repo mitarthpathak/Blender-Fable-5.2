@@ -8,7 +8,7 @@ uniform sampler2D screen : hint_screen_texture, filter_linear;
 uniform bool high = true;
 uniform float grain_time = 0.0;
 uniform float grain = 0.045;
-uniform float vignette = 0.32;
+uniform float vignette = 0.2;
 uniform float aberration = 0.0018;
 uniform vec3 shadow_tint = vec3(0.94, 0.99, 1.06);
 uniform vec3 light_tint = vec3(1.04, 1.0, 0.95);
@@ -32,12 +32,16 @@ void fragment() {
 		c = texture(screen, uv).rgb;
 	}
 	float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	// split tone: cool in the shadows, warm in the lights
-	c *= mix(shadow_tint, light_tint, smoothstep(0.05, 0.6, luma));
-	// a gentle S-curve round the middle
-	c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);
-	// vignette
-	float v = 1.0 - vignette * smoothstep(0.25, 0.85, length(from_centre * vec2(1.25, 1.0)));
+	// split tone: cool in the shadows, warm in the lights, the brightness kept
+	// (it used to take 14 to 20 % off every frame of an already dark game)
+	vec3 toned = c * mix(shadow_tint, light_tint, smoothstep(0.05, 0.6, luma));
+	float toned_luma = dot(toned, vec3(0.2126, 0.7152, 0.0722));
+	c = toned * (luma / max(toned_luma, 0.0001));
+	// a little contrast in the lights only: the darks are left as they are
+	vec3 curved = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0));
+	c = mix(c, max(c, curved), 0.18 * smoothstep(0.35, 0.7, luma));
+	// vignette, only towards the corners
+	float v = 1.0 - vignette * smoothstep(0.4, 0.95, length(from_centre * vec2(1.25, 1.0)));
 	c *= v;
 	// grain: per pixel, new every frame, strongest in the darks
 	vec2 px = floor(FRAGCOORD.xy);

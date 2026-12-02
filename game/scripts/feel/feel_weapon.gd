@@ -119,6 +119,10 @@ func fired() -> void:
 		return
 	var node := hit["collider"] as Node
 	last_hit = String(node.name)
+	if node is RigidBody3D:
+		# a rifle round hands a light thing a real kick: about 4 N s
+		var rb := node as RigidBody3D
+		rb.apply_impulse(dir * 4.0, (hit["position"] as Vector3) - rb.global_position)
 	var kind := _material_kind(node)
 	_impact(hit["position"], hit["normal"], kind)
 

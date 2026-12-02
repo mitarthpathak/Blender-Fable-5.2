@@ -561,6 +561,9 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		var scale := p.window_glow_scale
 		if mname.contains("sodium") or mname.contains("tube_on"):
 			scale = p.street_energy_scale if p.street_lights_on else 0.0
+		elif mname.contains("bulb_on") or mname.contains("lampshade_lit"):
+			# the house's lamp bulbs and shades: off by day with their lamps (they glowed on regardless)
+			scale = p.lamp_energy_scale
 		(mat as BaseMaterial3D).emission_energy_multiplier = _emissive_base[mat] * scale
 
 	for arg in OS.get_cmdline_user_args():
@@ -578,19 +581,33 @@ func _capture_base() -> void:
 		_model_key_basis = (main.moon as Node3D).global_basis
 	var flicker_base: Dictionary = main.get("_flicker_base") if main.get("_flicker_base") != null else {}
 	for light in _all_of(main, "Light3D"):
-		if light is DirectionalLight3D or String(light.name) == "Flashlight":
+		if light is DirectionalLight3D or String(light.name) == "Flashlight" or _in_mill(light):
 			continue
 		_lamp_base[light] = flicker_base.get(light, light.light_energy)
 	for mesh in _all_of(main, "MeshInstance3D"):
 		var mi := mesh as MeshInstance3D
-		if not mi.mesh:
+		if not mi.mesh or _in_mill(mi):
 			continue
 		for s in mi.mesh.get_surface_count():
 			var mat := mi.get_active_material(s)
 			if mat is BaseMaterial3D and (mat as BaseMaterial3D).emission_enabled:
 				var n := mat.resource_name
-				if n.contains("sodium") or n.contains("window_lit") or n.contains("tube_on"):
+				if n.contains("sodium") or n.contains("window_lit") or n.contains("tube_on") \
+						or n.contains("bulb_on") or n.contains("lampshade_lit"):
 					_emissive_base[mat] = (mat as BaseMaterial3D).emission_energy_multiplier
+
+
+## The mill's lamps run on their own: MillInterior switches and flickers them,
+## at any hour. Captured as house lamps they went dark by day (lamp scale 0
+## at 10:00, dimmed until 17:00) while their bulbs still glowed, and only the
+## flickering ones came back, once the player was inside.
+func _in_mill(n: Node) -> bool:
+	var p := n.get_parent()
+	while p:
+		if p is MillInterior:
+			return true
+		p = p.get_parent()
+	return false
 
 
 func _all_of(root: Node, type: String) -> Array[Node]:

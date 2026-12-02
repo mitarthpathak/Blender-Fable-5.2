@@ -59,7 +59,7 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(46.0)      # the stair ramp is 31 degrees
 	floor_snap_length = 0.35                # stay on the ramp going down
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4              # the world, and loose physics props (scripts/world/physics_props.gd)
 
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -206,6 +206,29 @@ func body_yaw() -> float:
 	return rotation.y + (rig.rotation.y if rig else 0.0)
 
 
+const AIR_CONTROL := 0.15
+## Part of the player's speed handed to a loose prop walked or run into.
+const PUSH_SHARE := 0.35
+
+
+## Walking into a loose prop (a RigidBody3D) shoves it the way the player
+## goes: a can skitters off, a drum rocks and slides a little. The shove is a
+## share of the player's speed, so light things fly and heavy ones barely move.
+func _push_props(moving: Vector3) -> void:
+	var speed := Vector2(moving.x, moving.z).length()
+	if speed < 0.2:
+		return
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var body := hit.get_collider() as RigidBody3D
+		if body == null:
+			continue
+		var dir := -hit.get_normal()
+		dir.y = maxf(dir.y, 0.0) * 0.3
+		var share := PUSH_SHARE * clampf(30.0 / maxf(body.mass, 1.0), 0.15, 1.0)
+		body.apply_impulse(dir.normalized() * speed * share * body.mass, hit.get_position() - body.global_position)
+
+
 ## Below this the player has dropped through a gap in the collision: the
 ## lowest ground anywhere (the mill yard) is at -3.2.
 const FALL_LIMIT := -25.0
@@ -271,9 +294,14 @@ func _physics_process(delta: float) -> void:
 	var direction := (view * Vector3(input.x, 0.0, input.y)).normalized()
 	var speed := RUN_SPEED if Input.is_action_pressed("run") and can_sprint else WALK_SPEED
 	var target := direction * speed
-	velocity.x = move_toward(velocity.x, target.x, ACCELERATION * delta)
-	velocity.z = move_toward(velocity.z, target.z, ACCELERATION * delta)
+	# On the ground the feet grip; in the air there is next to no control, so a
+	# jump carries the speed it was made with (it used to steer like on the ground).
+	var accel := ACCELERATION if is_on_floor() else ACCELERATION * AIR_CONTROL
+	velocity.x = move_toward(velocity.x, target.x, accel * delta)
+	velocity.z = move_toward(velocity.z, target.z, accel * delta)
+	var before := velocity
 	move_and_slide()
+	_push_props(before)
 	_catch_fall(delta)
 
 	var aiming := force_aim or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
