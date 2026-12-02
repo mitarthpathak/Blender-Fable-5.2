@@ -17,15 +17,16 @@ static func loom(stripped := false, seed := 1) -> MillKit:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var k := MillKit.new()
-	var paint := GREEN.lerp(GREY, rng.randf() * 0.4)
+	# the machine-paint photo carries the green: the tint only varies it a little
+	var paint := Color(1.0, 1.0, 1.0).lerp(Color(0.86, 0.88, 0.86), rng.randf())
 	for sx: float in [-1.12, 1.12]:
 		# side frame: two posts, rails, a brace and foot plates
 		for z: float in [-0.6, 0.58]:
-			k.box("painted", Vector3(sx - 0.05, 0.0, z - 0.05), Vector3(sx + 0.05, 1.32, z + 0.05), paint)
+			k.box("machine", Vector3(sx - 0.05, 0.0, z - 0.05), Vector3(sx + 0.05, 1.32, z + 0.05), paint)
 			k.box("iron", Vector3(sx - 0.1, 0.0, z - 0.1), Vector3(sx + 0.1, 0.03, z + 0.1), RUST)
-		k.box("painted", Vector3(sx - 0.045, 1.24, -0.62), Vector3(sx + 0.045, 1.33, 0.62), paint)
-		k.box("painted", Vector3(sx - 0.04, 0.22, -0.62), Vector3(sx + 0.04, 0.3, 0.62), paint)
-		k.obox("painted", Transform3D(Basis(Vector3.RIGHT, 0.95), Vector3(sx, 0.78, 0.0)), Vector3(0.06, 1.25, 0.06), paint)
+		k.box("machine", Vector3(sx - 0.045, 1.24, -0.62), Vector3(sx + 0.045, 1.33, 0.62), paint)
+		k.box("machine", Vector3(sx - 0.04, 0.22, -0.62), Vector3(sx + 0.04, 0.3, 0.62), paint)
+		k.obox("machine", Transform3D(Basis(Vector3.RIGHT, 0.95), Vector3(sx, 0.78, 0.0)), Vector3(0.06, 1.25, 0.06), paint)
 		# picking stick and its shoe
 		k.rod("wood", Vector3(sx * 1.03, 0.25, 0.05), Vector3(sx * 1.03, 1.02, -0.22), 0.025, 5)
 	# breast beam, sley with the reed, shuttle boxes
@@ -39,7 +40,7 @@ static func loom(stripped := false, seed := 1) -> MillKit:
 	k.cylinder("iron", Vector3(-1.2, 0.38, -0.08), Vector3(2.4, 0.0, 0.0), 0.04, 8, RUST, false)
 	# drive pulleys on the right
 	k.cylinder("iron", Vector3(1.18, 1.02, 0.22), Vector3(0.09, 0.0, 0.0), 0.29, 16, RUST)
-	k.cylinder("painted", Vector3(1.28, 1.02, 0.22), Vector3(0.09, 0.0, 0.0), 0.29, 16, paint)
+	k.cylinder("machine", Vector3(1.28, 1.02, 0.22), Vector3(0.09, 0.0, 0.0), 0.29, 16, paint)
 	k.cylinder("iron", Vector3(1.12, 1.02, 0.22), Vector3(0.3, 0.0, 0.0), 0.04, 8, RUST, false)
 	# warp beam with its flanges
 	k.cylinder("wood", Vector3(-1.08, 0.55, 0.48), Vector3(2.16, 0.0, 0.0), 0.08, 10, Color(0.6, 0.52, 0.44))
@@ -79,8 +80,8 @@ static func spinning_frame(seed := 1) -> MillKit:
 	var k := MillKit.new()
 	var L := 5.0
 	for sx in [-L / 2.0, L / 2.0 - 0.12]:
-		k.box("painted", Vector3(sx, 0.0, -0.38), Vector3(sx + 0.12, 1.45, 0.38), GREEN)
-	k.box("painted", Vector3(-L / 2.0, 0.08, -0.12), Vector3(L / 2.0, 0.55, 0.12), GREEN.darkened(0.15))
+		k.box("machine", Vector3(sx, 0.0, -0.38), Vector3(sx + 0.12, 1.45, 0.38), Color(1.0, 1.0, 1.0))
+	k.box("machine", Vector3(-L / 2.0, 0.08, -0.12), Vector3(L / 2.0, 0.55, 0.12), Color(0.84, 0.86, 0.84))
 	for side: float in [-1.0, 1.0]:
 		var z := 0.3 * side
 		k.box("iron", Vector3(-L / 2.0, 0.62, z - 0.06), Vector3(L / 2.0, 0.68, z + 0.06), RUST)

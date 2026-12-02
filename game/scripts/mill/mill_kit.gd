@@ -18,9 +18,10 @@ extends RefCounted
 const TEX := "res://assets/town/textures/"
 ## key: [albedo, normal, arm, tile (m), base tint]
 const SETS := {
-	"brick": ["factory_brick_diff_1k.jpg", "factory_brick_nor_gl_1k.jpg", "factory_brick_arm_1k.jpg", 2.4, Color(0.78, 0.70, 0.64)],
+	# "@bump": the normal map is read from the photo itself (PhotoTextures); "": no ORM map
+	"brick": ["gen/mill_brick_sooty.png", "@bump", "", 2.6, Color(1.0, 0.96, 0.92), 0.88],
 	"brick_red": ["red_brick_diff_2k.jpg", "red_brick_nor_gl_2k.jpg", "red_brick_arm_2k.jpg", 2.6, Color(0.72, 0.66, 0.62)],
-	"floor": ["concrete_floor_worn_02_diff_2k.jpg", "concrete_floor_worn_02_nor_gl_2k.jpg", "concrete_floor_worn_02_arm_2k.jpg", 5.0, Color(0.62, 0.60, 0.56)],
+	"floor": ["gen/concrete_floor_oily.png", "@bump", "", 5.0, Color(0.92, 0.9, 0.86), 0.75],
 	"damaged": ["damaged_concrete_floor_diff_1k.jpg", "damaged_concrete_floor_nor_gl_1k.jpg", "damaged_concrete_floor_arm_1k.jpg", 3.5, Color(0.66, 0.64, 0.60)],
 	"concrete": ["dirty_concrete_diff_1k.jpg", "dirty_concrete_nor_gl_1k.jpg", "dirty_concrete_arm_1k.jpg", 3.0, Color(0.70, 0.68, 0.64)],
 	"iron": ["rusty_metal_02_diff_1k.jpg", "rusty_metal_02_nor_gl_1k.jpg", "rusty_metal_02_arm_1k.jpg", 1.6, Color(0.80, 0.78, 0.76)],
@@ -34,9 +35,12 @@ const SETS := {
 	"rubber": ["rubber_tiles_diff_1k.jpg", "rubber_tiles_nor_gl_1k.jpg", "rubber_tiles_arm_1k.jpg", 1.0, Color(0.30, 0.30, 0.30)],
 	# the east wing (MillWing): polished tile floors, cream walls over a teal dado,
 	# black plastic, chrome and pale cloth; the 6th value scales the roughness
-	"tile": ["concrete_pavement_diff_2k.jpg", "concrete_pavement_nor_gl_2k.jpg", "concrete_pavement_arm_2k.jpg", 2.4, Color(0.95, 0.9, 0.8), 0.45],
-	"wall_cream": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.92, 0.89, 0.8)],
-	"wall_teal": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.3, 0.46, 0.47), 0.7],
+	"tile": ["gen/floor_tiles_beige.png", "@bump", "", 2.4, Color(1.0, 1.0, 1.0), 0.38],
+	"wall_cream": ["gen/wall_plaster_cream.png", "@bump", "", 2.5, Color(1.0, 1.0, 1.0), 0.9],
+	"wall_teal": ["gen/wall_paint_teal.png", "@bump", "", 2.5, Color(1.0, 1.0, 1.0), 0.65],
+	"ceiling": ["gen/ceiling_tiles.png", "@bump", "", 2.4, Color(1.0, 1.0, 1.0), 0.92],
+	"varnish": ["gen/wood_varnished.png", "@bump", "", 1.6, Color(1.0, 1.0, 1.0), 0.45],
+	"machine": ["gen/machine_paint_green.png", "@bump", "", 1.4, Color(1.0, 1.0, 1.0), 0.6],
 	"plastic": ["plastic_dark_diff.png", "plastic_dark_nor.png", "plastic_dark_orm.png", 0.6, Color(1.0, 1.0, 1.0), 0.6],
 	"chrome": ["chrome_diff.png", "chrome_nor.png", "chrome_orm.png", 0.6, Color(0.9, 0.9, 0.9)],
 	"linen": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.95, 0.91, 0.82)],
@@ -64,9 +68,10 @@ static func material(key: String) -> Material:
 		m.albedo_texture = load(TEX + s[0])
 		m.albedo_color = s[4]
 		m.normal_enabled = true
-		m.normal_texture = load(TEX + s[1])
+		m.normal_texture = PhotoTextures.bump_normal(m.albedo_texture, 3.0) if s[1] == "@bump" else load(TEX + s[1])
 		m.normal_scale = 1.0
-		m.orm_texture = load(TEX + s[2])
+		if s[2] != "":
+			m.orm_texture = load(TEX + s[2])
 		m.vertex_color_use_as_albedo = true
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		if key in ["fabric", "linen"]:

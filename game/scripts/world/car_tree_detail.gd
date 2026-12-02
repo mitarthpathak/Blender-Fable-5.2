@@ -141,7 +141,8 @@ func cars() -> void:
 					mi.set_surface_override_material(s, glass)
 				"tyre":
 					if tyre == null:
-						tyre = _shader("car_tyre.gdshader", {"tyre_tex": m.albedo_texture, "tyre_nrm": m.normal_texture, "noise_tex": noise})
+						var rubber := PhotoTextures.tex("tyre_rubber.png")
+						tyre = _shader("car_tyre.gdshader", {"tyre_tex": rubber, "tyre_nrm": PhotoTextures.bump_normal(rubber, 4.0), "noise_tex": noise})
 					mi.set_surface_override_material(s, tyre)
 		var box := mi.global_transform * mi.get_aabb()
 		mi.set_instance_shader_parameter("ground_y", box.position.y)
@@ -262,7 +263,7 @@ func trees() -> void:
 	_fallen(town_trees, bark)
 	for tree: Array in town_trees:
 		var at: Vector3 = (tree[0] as Transform3D).origin
-		wp.decal("leaf_litter.png", at + Vector3(0, 0.2, 0), Vector3.DOWN, rng.randf_range(3.0, 4.2), rng.randf_range(3.0, 4.2), 1.0,
+		wp.decal(PhotoTextures.GEN + "fallen_leaves_ground.png", at + Vector3(0, 0.2, 0), Vector3.DOWN, rng.randf_range(3.0, 4.2), rng.randf_range(3.0, 4.2), 1.0,
 			Color(0.9, 0.84, 0.78), Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 45.0)
 
 
