@@ -337,6 +337,22 @@ still under them. Sheets wrap the real shaft, measured from the ring at the
 mesh's foot. On 11 poles: about 25 notices and 360 staples, with no
 collision.
 
+## Left in the mill yard
+
+Two things the mill left in its receiving yard (`mill_yard_plant.gd`).
+
+- **A forklift** that died out in the yard. Its yellow paint is chalky and
+  rusted through at the sills. Its forks are down on a split pallet, the
+  front left tyre is flat so it sits down on that corner, the seat is torn,
+  a rag hangs on the overhead guard, and there is an oil stain under it.
+- **A builder's skip** along the facade west of the dock, its paint scabbed
+  with rust. It is filled with brick heaped to the rim at one end, boards
+  sticking up, a roll of carpet and bin bags, with a kitchen chair upside
+  down on top.
+
+Both have collision. Their spots keep clear of the truck, the bales, the
+physics crates and the path from the gate to the dock steps.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
