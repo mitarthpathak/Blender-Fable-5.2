@@ -111,6 +111,7 @@ func build() -> void:
 	stats["floor"] = WoodFloor.new(self).build()   # grass, logs, stumps, stones under the trees (wood_floor.gd)
 	stats["snags"] = WoodSnags.new(self).build()   # snapped trunks, leaning and uprooted trees, nests (wood_snags.gd)
 	stats["wrecks"] = WoodWrecks.new(self).build()   # cars left to rot past the wood's edge (wood_wrecks.gd)
+	stats["hunting"] = HuntingStands.new(self).build()   # hunters' stands and posted boards on the trees (hunting_stands.gd)
 	stats["landmarks"] = Landmarks.new(self).build()   # radio mast, water tower, pylons on the far hills (landmarks.gd)
 	stats["wire_fence"] = WireFence.new(self).build()   # an old barbed-wire fence round the wood's edge (wire_fence.gd)
 	stats["fly_tipping"] = FlyTipping.new(self).build()   # mattresses, a fridge, tyres dumped at the wood's edge (fly_tipping.gd)
