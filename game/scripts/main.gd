@@ -60,6 +60,7 @@ func _ready() -> void:
 	add_child(world)
 	house = world.get_node("House")
 	PhotoTextures.apply_house(house)        # wallpapers, floors, tiles, roof (scripts/world/photo_textures.gd)
+	HouseDetail.build(house)                # the small things left about the rooms (scripts/world/house_detail.gd)
 	var stats := _setup_collision()
 	_setup_lights()
 	_setup_environment()
