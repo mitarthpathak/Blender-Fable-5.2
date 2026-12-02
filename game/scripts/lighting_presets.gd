@@ -77,6 +77,7 @@ var outdoor := false
 var free_camera: Camera3D
 
 var _model_key_basis := Basis.IDENTITY
+var _model_shadow := Vector2(26.0, 1.5)  # the moon's own shadow reach and blur (house_lights.gd)
 var _lamp_base := {}            # Light3D -> energy it had before any preset
 var _emissive_base := {}        # BaseMaterial3D -> emission multiplier before any preset
 var _shown: LightingPreset      # what is on screen now (a preset, or a blend of two)
@@ -638,6 +639,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		key.light_energy = p.outdoor_key_energy if outdoor else p.key_energy
 		key.light_angular_distance = p.key_angular_distance
 		key.shadow_enabled = p.key_shadows
+		_sun_shadow(key, p, high)
 		key.light_volumetric_fog_energy = p.outdoor_key_volumetric_fog_energy if outdoor else p.key_volumetric_fog_energy
 		key.global_basis = key_basis
 
@@ -690,9 +692,29 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		hud.text += "   F2 time   F4 world   F6 free cam"
 
 
+## How far the sun's shadows reach out in the town by day, High and Low.
+## The moon's are kept to 26 m, which is right for the house and for the town
+## at night, where the fog and the dark end them sooner. In daylight the cut
+## showed: every house, pole and tree past a few lots stood in full sun, and
+## their shadows slid in as the player walked up the street.
+const SUN_SHADOW_REACH := {"high": 110.0, "low": 60.0}
+
+
+func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void:
+	var sun := outdoor and _sunlit(p)
+	key.directional_shadow_max_distance = SUN_SHADOW_REACH["high" if high else "low"] if sun else _model_shadow.x
+	# The far splits are what reach that far; blending hides the step between them
+	# that showed as a line across the road (High only: it costs a little).
+	key.directional_shadow_blend_splits = sun and high
+	key.directional_shadow_fade_start = 0.75 if sun else 0.8
+	# A sun on a clear day draws a crisper edge than the moon through cloud.
+	key.shadow_blur = (1.0 if p.sky_sun_disc > 0.5 else 1.4) if sun else _model_shadow.y
+
+
 func _capture_base() -> void:
 	if main.moon:
 		_model_key_basis = (main.moon as Node3D).global_basis
+		_model_shadow = Vector2(main.moon.directional_shadow_max_distance, main.moon.shadow_blur)
 	var flicker_base: Dictionary = main.get("_flicker_base") if main.get("_flicker_base") != null else {}
 	for light in _all_of(main, "Light3D"):
 		if light is DirectionalLight3D or String(light.name) == "Flashlight" or _in_mill(light):

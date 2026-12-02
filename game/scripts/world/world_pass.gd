@@ -109,11 +109,23 @@ func decal(tex: String, at: Vector3, into: Vector3, w: float, h: float, depth :=
 	return d
 
 
+## The height of whatever the player could stand on at (x, z). The town's
+## invisible edge walls are 4 m tall and stand on the verges: a drop that hit
+## one used to put the county road's rusty drum on top of it, floating in the
+## sky over the mill road. They are passed through.
 func ground_y(x: float, z: float, from := 20.0) -> float:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -30.0, z))
 	q.collision_mask = 1
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return (hit["position"] as Vector3).y if not hit.is_empty() else NAN
+	var skip: Array[RID] = []
+	for i in 4:
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return NAN
+		if not String((hit["collider"] as Node).name).begins_with("edge_wall"):
+			return (hit["position"] as Vector3).y
+		skip.append(hit["rid"])
+		q.exclude = skip
+	return NAN
 
 
 func scatter(mesh: Mesh, xforms: Array, label: String) -> void:

@@ -50,6 +50,13 @@ sun by day, always dynamic, with live shadows. At 06:00 the sun is still
 below the horizon, so the key light stands in for the glow of the sky: low
 in the east (10° up), weak, very soft, no shadows.
 
+Its shadows reach 26 m from the camera: right for the house and for the
+town at night, where the dark ends them sooner. Out in the town while the
+sun is up they reach 110 m on High and 60 m on Low (`SUN_SHADOW_REACH` in
+`lighting_presets.gd`), with the cascades blended on High. At 26 m the cut
+showed by day: houses, poles and trees a few lots away stood in full sun
+and their shadows slid in as the player walked up to them.
+
 At 03:00 the moon keeps the direction it has in the house model (high in
 the south, through the front windows), because the interior was lit for it
 and 03:00 Foggy must stay exactly the old Night.
