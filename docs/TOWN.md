@@ -177,6 +177,42 @@ into the fog rather than stopping:
 | Behind the north lots (y ≈ 18.4) | a tall board fence |
 | West and east of the south lots | tall board fences |
 
+## Beyond the edges
+
+Past the edge walls the land carries on (`game/scripts/world/world_surround.gd`).
+Before this the town and the mill were two islands in an empty grey void, and
+flat tree cards stood in for the woods. From the mill road those cards read as
+black walls.
+
+At load the game now builds:
+
+- **The land.** It is a 6 m height grid, 330 m round the map.
+  - Under the map's own ground it sits just below.
+  - Elsewhere it carries on from the nearest edge at that edge's height,
+    smoothed where two edges of different height meet.
+  - It then rises into low hills, and a ring of higher ridges goes out to 2 km.
+- **The lawn shader on the land and on the mill road's plains.** Those plains
+  were one flat beige colour.
+- **A dead wood, about 4,000 trees.**
+  - Every tree stands at least 8 m from anywhere the player can walk, and out
+    to 240 m.
+  - Up close each one is the mill road's own alder model. Past 85 m on High
+    (55 m on Low) it becomes a 55-triangle stand-in.
+  - Trees go in 48 m squares, so the wood costs a few dozen draw calls.
+
+The cards `backdrop_valley` and `backdrop_ends` are hidden. The land has no
+collision; the edge walls keep the player in. `-- --no-surround` leaves all of
+this out, for comparing.
+
+On the county road `game/scripts/world/mill_road_ground.gd` sets the trees,
+their red ribbons and the tall grass clumps on the ground mesh itself. Blender
+placed them on the curve the mesh was built from, and the mesh cuts straight
+between its columns. As a result:
+
+- some trees on the west bank stood up to a metre in the air;
+- some in the east hollow were sunk two metres;
+- the clumps had their uphill side cut off by the slope.
+
 ## Detail budget
 
 Detail goes where the player looks: the junction, the street in front of
