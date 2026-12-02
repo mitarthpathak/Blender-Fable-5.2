@@ -135,6 +135,13 @@ static func _receiving(mi: MillInterior, root: Node3D, rng: RandomNumberGenerato
 	# the dock number over the door, NO SMOKING on the west wall
 	MillGuide.plaque(root, Vector3(6.3, F + 2.3, MillBuild.BACK_Z + 0.02), 0.0, "DOCK  04", Color(0.85, 0.82, 0.72), Color(0.12, 0.12, 0.1))
 	MillGuide.plaque(root, Vector3(x0 + 0.02, F + 1.9, 140.6), PI / 2.0, "NO  SMOKING", Color(0.85, 0.15, 0.1), Color(0.98, 0.95, 0.9))
+	# safety posters, rust run down under the pipe brackets, boots through the wet
+	MillWingDetail.poster(root, Vector3(-4.6, F + 1.5, z1 - 0.01), PI, 1)
+	MillWingDetail.poster(root, Vector3(12.2, F + 1.5, z1 - 0.01), PI, 0, Vector2(0.5, 0.5))
+	for x: float in [-6.4, 1.6, 8.8, 13.6]:
+		decal(root, PhotoTextures.GEN + "rust_streaks.png", Vector3(x, 0.5, z0), Vector3(0, 0, -1), 0.5, 1.4, 0.3)
+	for fp: Array in [[Vector3(3.0, F, 139.6), Vector3(0.6, 0, 1)], [Vector3(6.0, F, 142.0), Vector3(1, 0, 0.3)], [Vector3(-0.6, F, 141.2), Vector3(-1, 0, 0)]]:
+		decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.85), (fp[1] as Vector3).normalized())
 
 
 # --- B: the spinning hall -------------------------------------------------------------------
@@ -202,6 +209,10 @@ static func _spinning(mi: MillInterior, root: Node3D, rng: RandomNumberGenerator
 	skirting_dirt(root, Vector3(x0, F, z0), Vector3(x0, F, z1), Vector3(-1, 0, 0))
 	skirting_dirt(root, Vector3(x1, F, z0), Vector3(x1, F, z1), Vector3(1, 0, 0))
 	decal(root, HOUSE + "floor_grime.png", Vector3(4.5, F, 151.9), Vector3.DOWN, 10.0, 3.0, 0.3, Color(0.7, 0.68, 0.64, 0.6), Vector3(0, 0, 1))
+	MillWingDetail.poster(root, Vector3(6.6, F + 1.6, z0 + 0.01), 0.0, 3)
+	MillWingDetail.poster(root, Vector3(x1 - 0.01, F + 1.6, 153.6), -PI / 2.0, 1)
+	for fp: Array in [[Vector3(8.4, F, 145.4), Vector3(-0.2, 0, 1)], [Vector3(7.6, F, 150.0), Vector3(-0.2, 0, 1)], [Vector3(12.5, F, 152.0), Vector3(1, 0, 0)]]:
+		decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.8), (fp[1] as Vector3).normalized())
 
 
 # --- C: the weaving shed --------------------------------------------------------------------
@@ -272,3 +283,5 @@ static func _weaving(mi: MillInterior, root: Node3D, rng: RandomNumberGenerator)
 	skirting_dirt(root, Vector3(x0, F, z1), Vector3(x1, F, z1), Vector3(0, 0, 1))
 	skirting_dirt(root, Vector3(x0, F, z0), Vector3(MillBuild.B_X.x, F, z0), Vector3(0, 0, -1))
 	decal(root, HOUSE + "floor_grime.png", Vector3(4.5, F, 170.0), Vector3.DOWN, 4.0, 24.0, 0.3, Color(0.7, 0.68, 0.64, 0.6), Vector3(0, 0, 1), 34.0)
+	MillWingDetail.poster(root, Vector3(-3.4, F + 1.7, z0 + 0.01), 0.0, 0, Vector2(0.7, 0.7))
+	MillWingDetail.poster(root, Vector3(12.6, F + 1.7, z0 + 0.01), 0.0, 1, Vector2(0.7, 0.7))
