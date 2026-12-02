@@ -221,6 +221,17 @@ between its columns. As a result:
 - some in the east hollow were sunk two metres;
 - the clumps had their uphill side cut off by the slope.
 
+## Fungus on the dead wood
+
+What grows on the dead wood (`wood_fungi.gd`). Bracket fungus grows in tiers
+up the sides of the stumps and in runs along the flanks of the fallen logs:
+level brown and ochre shelves, banded, with a paler growing rim. Clumps of
+small capped mushrooms grow on top of the logs, in the moss at the stumps'
+feet, and in tufts at about one tree foot in seventeen. WoodFloor records
+where it laid each log and stump (`WorldSurround.fallen_logs` and `stumps`),
+so the fungus sits on the real bark. About 1,000 brackets and 2,300
+mushrooms in two colour-tinted MultiMeshes, gone past 45 m.
+
 ## Ruin in the wood
 
 `game/scripts/world/wood_snags.gd` breaks up the rows of whole alders, out to
