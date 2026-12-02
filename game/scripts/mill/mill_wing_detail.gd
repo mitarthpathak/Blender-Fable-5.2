@@ -181,9 +181,13 @@ static func _services(f: MillKit) -> void:
 			var n := Vector3(0, 0, side) if along_x else Vector3(side, 0, 0)
 			var c := (Vector3(a, y + 1.25, t) if along_x else Vector3(t, y + 1.25, a)) + n * half
 			var flat := Vector3(0.045, 0.065, 0.0) if along_x else Vector3(0.0, 0.065, 0.045)
-			f.box("plaster", c - flat + n * 0.0, c + flat + n * 0.012, Color(0.92, 0.9, 0.84))
+			var pa := c - flat
+			var pb := c + flat + n * 0.012
+			f.box("plaster", pa.min(pb), pa.max(pb), Color(0.92, 0.9, 0.84))
 			var nub := Vector3(0.008, 0.02, 0.0) if along_x else Vector3(0.0, 0.02, 0.008)
-			f.box("dark", c - nub + n * 0.012, c + nub + n * 0.022)
+			var na := c - nub + n * 0.012
+			var nb := c + nub + n * 0.022
+			f.box("dark", na.min(nb), na.max(nb))
 			f.rod("painted", c + n * 0.012 + Vector3(0, 0.07, 0), Vector3(c.x, top, c.z) + n * 0.012, 0.012, 5, Color(0.6, 0.6, 0.58))
 
 
@@ -227,7 +231,7 @@ static func _posters(root: Node3D) -> void:
 	poster(root, Vector3(21.2, F + 1.6, 150.81), 0.0, 2)       # corridor: wash your hands
 	poster(root, Vector3(29.9, F + 1.6, 152.99), PI, 0)        # corridor: no smoking
 	poster(root, Vector3(36.0, F + 1.65, 146.19), PI, 3)       # lobby, by the stairs: first aid
-	poster(root, Vector3(20.01, F + 1.6, 145.0), PI / 2.0, 1)  # lobby: safety first
+	poster(root, Vector3(20.07, F + 1.6, 145.0), PI / 2.0, 1)  # lobby: safety first
 	poster(root, Vector3(32.99, U + 1.6, 153.6), -PI / 2.0, 0) # staff room: no smoking
 	poster(root, Vector3(26.61, U + 1.6, 154.2), PI / 2.0, 1)  # staff room: safety first
 
@@ -372,7 +376,7 @@ static func _records(f: MillKit, rng: RandomNumberGenerator) -> void:
 	for i in 3:
 		f.box("painted", sl + Vector3(-0.22, 0.3 + i * 0.3, -0.18 + i * 0.07), sl + Vector3(0.22, 0.33 + i * 0.3, 0.02 + i * 0.07), Color(0.6, 0.6, 0.58))
 	for i in 5:
-		var p := Vector3(21.7 + (i % 2) * 0.1, U + (i / 2) * 0.3, 150.0 + i * 0.9)
+		var p := Vector3(21.7 + (i % 2) * 0.1, U, 150.0 + i * 0.9)
 		f.obox("plywood", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)), p + Vector3(0, 0.14, 0)), Vector3(0.35, 0.28, 0.45), Color(0.72, 0.64, 0.48))
 	_papers(f, rng, Vector3(23.3, U, 154.5), 0.4, 6)
 

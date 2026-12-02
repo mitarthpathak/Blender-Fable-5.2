@@ -36,6 +36,19 @@ static func _image(t: Texture2D, size: int) -> Image:
 	return img
 
 
+## A tiny ORM map: no occlusion, the given roughness, no metal. ORMMaterial3D
+## takes roughness and metallic from its map only, never from its sliders.
+static func flat_orm(roughness: float) -> Texture2D:
+	var key := "o|%.2f" % roughness
+	if _cache.has(key):
+		return _cache[key]
+	var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	img.fill(Color(1.0, roughness, 0.0))
+	var out := ImageTexture.create_from_image(img)
+	_cache[key] = out
+	return out
+
+
 static func bump_normal(t: Texture2D, strength := 3.0, size := 1024) -> Texture2D:
 	if t == null:
 		return null
@@ -103,6 +116,7 @@ static func apply_town(town: Node3D) -> Dictionary:
 			match m.resource_name:
 				"road":
 					m.albedo_texture = asphalt
+					m.normal_texture = bump_normal(asphalt, 3.0)
 					done[m] = "road"
 				"siding":
 					m.albedo_texture = gray(siding)
