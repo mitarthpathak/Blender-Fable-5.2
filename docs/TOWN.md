@@ -234,6 +234,14 @@ between its columns. As a result:
 They are batched per 48 m square with the bark's wind turned off (the wind
 works from each node's origin, and would swing a batched trunk metres).
 
+## Wrecks
+
+`game/scripts/world/wood_wrecks.gd` leaves three of the town's cars to rot
+7 m or more past the edge walls (by the county road's west bank, east of the
+town and in the hollow by the mill yard): the same meshes and materials, with
+the car paint shader's age at full, sunk on flat tyres, tipped on the
+uneven ground, and grass grown up round them. No collision.
+
 ## The wood's fence
 
 `game/scripts/world/wire_fence.gd` runs an old stock fence round the edge of
