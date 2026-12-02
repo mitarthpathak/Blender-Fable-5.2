@@ -53,6 +53,7 @@ func build() -> void:
 	_verges()
 	_signs()
 	_litter()
+	stats["details"] = RoadDetail.build(wp.town, self)   # gravel, centre line, twigs, cones, a suitcase (road_detail.gd)
 	wp.stats["county_road"] = stats
 
 
