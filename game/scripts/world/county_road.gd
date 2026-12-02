@@ -170,8 +170,8 @@ func _paint_and_wear() -> void:
 	for d: Vector2 in [Vector2(ROAD_X.x + 0.25, 90.0), Vector2(ROAD_X.y - 0.25, 104.0), Vector2(ROAD_X.x + 0.25, 114.0)]:
 		var y := gy(d.x, d.y)
 		k.box("iron", Vector3(d.x - 0.22, y - 0.02, d.y - 0.4), Vector3(d.x + 0.22, y + 0.012, d.y + 0.4), MillProps.RUST)
-		for b in 6:
-			k.box("dark", Vector3(d.x - 0.18, y + 0.012, d.y - 0.34 + b * 0.13), Vector3(d.x + 0.18, y + 0.014, d.y - 0.3 + b * 0.13))
+		k.box("dark", Vector3(d.x - 0.19, y + 0.008, d.y - 0.36), Vector3(d.x + 0.19, y + 0.01, d.y + 0.36))
+		PhotoTextures.card(self, "metal_grating.png", Vector3(d.x, y + 0.016, d.y), Basis(Vector3.RIGHT, -PI / 2.0), Vector2(0.4, 0.74))
 		_decal(HOUSE + "rust_stain.png", Vector3(d.x, y, d.y + 0.9), 0.5, 1.2, Color(1, 1, 1, 0.7), Vector3(0, 0, -1), 0.6)
 	k.build(self, "road_drains", false)
 
@@ -195,6 +195,7 @@ func _verges() -> void:
 				_decal(PhotoTextures.GEN + "fallen_leaves_ground.png", Vector3(lx, gy(lx, z), z), 0.9, rng.randf_range(1.4, 2.6), Color(0.85, 0.8, 0.74))
 		z += rng.randf_range(0.8, 1.6)
 	wp.scatter(wp._weed_mesh, weeds, "road_weeds")
+	stats["weed_cards"] = PhotoTextures.weed_cards(self, weeds, rng, "road_weed_cards", 0.6)
 	wp.scatter(wp._grass_mesh, grass, "road_grass")
 	stats["weeds"] = weeds.size()
 	# white marker posts down the west verge, a reflector on each

@@ -593,7 +593,12 @@ func _lawn_material(mi: MeshInstance3D) -> void:
 		base.set_shader_parameter(layer[0] + "_arm", tex.call(layer[1], "arm"))
 	base.set_shader_parameter("noise_tex", noise)
 	base.set_shader_parameter("rough_albedo", load("res://assets/town/textures/lawn_rough_diff.jpg"))
-	base.set_shader_parameter("grass_albedo", load("res://assets/town/textures/gen/dead_lawn.png"))   # the autumn lawn photo
+	var lawn_photo := load("res://assets/town/textures/gen/dead_lawn.png") as Texture2D
+	var mud_photo := load("res://assets/town/textures/gen/mud_ground.png") as Texture2D
+	base.set_shader_parameter("grass_albedo", lawn_photo)   # the autumn lawn photo, and its own relief
+	base.set_shader_parameter("grass_normal", PhotoTextures.bump_normal(lawn_photo, 3.0))
+	base.set_shader_parameter("dirt_albedo", mud_photo)     # wet mud, ruts
+	base.set_shader_parameter("dirt_normal", PhotoTextures.bump_normal(mud_photo, 3.0))
 	for surface in mi.mesh.get_surface_count():
 		var old := mi.mesh.surface_get_material(surface)
 		var mat := base.duplicate() as ShaderMaterial
