@@ -59,6 +59,7 @@ func _ready() -> void:
 	var world: Node3D = (load(_world_scene()) as PackedScene).instantiate()
 	add_child(world)
 	house = world.get_node("House")
+	PhotoTextures.apply_house(house)        # wallpapers, floors, tiles, roof (scripts/world/photo_textures.gd)
 	var stats := _setup_collision()
 	_setup_lights()
 	_setup_environment()

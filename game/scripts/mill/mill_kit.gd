@@ -27,10 +27,10 @@ const SETS := {
 	"iron": ["rusty_metal_02_diff_1k.jpg", "rusty_metal_02_nor_gl_1k.jpg", "rusty_metal_02_arm_1k.jpg", 1.6, Color(0.80, 0.78, 0.76)],
 	"painted": ["metal_neutral_diff.jpg", "rusty_painted_metal_nor_gl_1k.jpg", "rusty_painted_metal_arm_1k.jpg", 1.4, Color(0.34, 0.38, 0.35)],
 	"plate": ["metal_plate_diff_1k.jpg", "metal_plate_nor_gl_1k.jpg", "metal_plate_arm_1k.jpg", 1.5, Color(0.62, 0.62, 0.60)],
-	"tin": ["rusty_corrugated_iron_diff_1k.jpg", "rusty_corrugated_iron_nor_gl_1k.jpg", "rusty_corrugated_iron_arm_1k.jpg", 2.0, Color(0.70, 0.66, 0.62)],
-	"wood": ["weathered_planks_diff_1k.jpg", "weathered_planks_nor_gl_1k.jpg", "weathered_planks_arm_1k.jpg", 2.0, Color(0.66, 0.60, 0.54)],
+	"tin": ["gen/corrugated_rusty.png", "@bump", "", 2.0, Color(0.92, 0.9, 0.88), 0.8],
+	"wood": ["gen/factory_floorboards.png", "@bump", "", 2.0, Color(1.0, 0.96, 0.92), 0.82],
 	"plywood": ["plywood_diff_1k.jpg", "plywood_nor_gl_1k.jpg", "plywood_arm_1k.jpg", 2.0, Color(0.72, 0.66, 0.58)],
-	"fabric": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.62, 0.58, 0.52)],
+	"fabric": ["gen/woven_cloth.png", "@bump", "", 0.8, Color(0.68, 0.64, 0.58), 0.95],
 	"plaster": ["room_wall_diff.png", "room_wall_nor.png", "room_wall_orm.png", 2.5, Color(0.58, 0.58, 0.54)],
 	"rubber": ["rubber_tiles_diff_1k.jpg", "rubber_tiles_nor_gl_1k.jpg", "rubber_tiles_arm_1k.jpg", 1.0, Color(0.30, 0.30, 0.30)],
 	# the east wing (MillWing): polished tile floors, cream walls over a teal dado,
@@ -43,7 +43,8 @@ const SETS := {
 	"machine": ["gen/machine_paint_green.png", "@bump", "", 1.4, Color(1.0, 1.0, 1.0), 0.6],
 	"plastic": ["plastic_dark_diff.png", "plastic_dark_nor.png", "plastic_dark_orm.png", 0.6, Color(1.0, 1.0, 1.0), 0.6],
 	"chrome": ["chrome_diff.png", "chrome_nor.png", "chrome_orm.png", 0.6, Color(0.9, 0.9, 0.9)],
-	"linen": ["fabric_diff.png", "fabric_nor.png", "fabric_orm.png", 0.8, Color(0.95, 0.91, 0.82)],
+	"linen": ["gen/woven_cloth.png", "@bump", "", 0.8, Color(1.0, 0.98, 0.94), 0.95],
+	"cardboard": ["gen/cardboard_boxes_atlas.png", "@bump", "", 0.9, Color(1.0, 1.0, 1.0), 0.9],
 }
 
 static var _materials := {}       # key -> Material, shared by every kit

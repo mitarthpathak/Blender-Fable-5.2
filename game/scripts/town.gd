@@ -594,6 +594,7 @@ func _lawn_material(mi: MeshInstance3D) -> void:
 	base.set_shader_parameter("noise_tex", noise)
 	base.set_shader_parameter("rough_albedo", load("res://assets/town/textures/lawn_rough_diff.jpg"))
 	base.set_shader_parameter("grass_albedo", load("res://assets/town/textures/gen/dead_lawn.png"))   # the autumn lawn photo
+	base.set_shader_parameter("dirt_albedo", load("res://assets/town/textures/gen/mud_ground.png"))   # wet mud, ruts
 	for surface in mi.mesh.get_surface_count():
 		var old := mi.mesh.surface_get_material(surface)
 		var mat := base.duplicate() as ShaderMaterial
