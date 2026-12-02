@@ -81,11 +81,7 @@ static func _receiving(mi: MillInterior, root: Node3D, rng: RandomNumberGenerato
 	# the electrical panel on the south wall, its door hanging open
 	var ep := Vector3(-2.4, F + 1.5, z1 - 0.12)
 	k.box("painted", ep + Vector3(-0.45, -0.6, -0.1), ep + Vector3(0.45, 0.6, 0.12), Color(0.42, 0.44, 0.42), true)
-	k.box("dark", ep + Vector3(-0.38, -0.52, -0.105), ep + Vector3(0.38, 0.52, -0.1))
-	for row in 4:
-		for col in 6:
-			var c := ep + Vector3(-0.3 + col * 0.12, 0.35 - row * 0.22, -0.11)
-			k.box("plastic", c + Vector3(-0.04, -0.06, -0.02), c + Vector3(0.04, 0.06, 0.0), Color(0.75, 0.73, 0.68) if (row + col) % 5 else Color(0.6, 0.15, 0.1))
+	PhotoTextures.card(root, "breaker_panel.png", ep + Vector3(0, 0, -0.104), Basis(Vector3.UP, PI), Vector2(0.78, 1.06), 1, 0, false)
 	k.obox("painted", Transform3D(Basis(Vector3.UP, 1.9), ep + Vector3(-0.594, 0, -0.526)), Vector3(0.9, 1.2, 0.025), Color(0.42, 0.44, 0.42))   # swung out on its hinge
 	for cx: float in [-0.3, -0.1, 0.15, 0.32]:
 		k.rod("painted", ep + Vector3(cx, 0.6, 0.0), Vector3(ep.x + cx, top, ep.z), 0.02, 6, Color(0.5, 0.5, 0.48))
@@ -112,7 +108,7 @@ static func _receiving(mi: MillInterior, root: Node3D, rng: RandomNumberGenerato
 	# broken boards, flattened cartons, wool torn off the bales
 	debris(k, rng, Vector3(9.0, F, 139.6), Vector2(1.5, 0.6), 10, ["wood", "plywood", "wood"])
 	for i in 5:
-		k.obox("plywood", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-1.0, 4.0), F + 0.006, rng.randf_range(139.0, 142.2))),
+		k.obox("cardboard", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-1.0, 4.0), F + 0.006, rng.randf_range(139.0, 142.2))),
 			Vector3(rng.randf_range(0.5, 0.9), 0.012, rng.randf_range(0.4, 0.7)), Color(0.75, 0.62, 0.45))
 	for i in 18:
 		var p := Vector3(rng.randf_range(-9.4, -3.6), F, rng.randf_range(138.7, 142.4))
@@ -129,9 +125,10 @@ static func _receiving(mi: MillInterior, root: Node3D, rng: RandomNumberGenerato
 	skirting_dirt(root, Vector3(x0, F, z1), Vector3(x1, F, z1), Vector3(0, 0, 1))
 	skirting_dirt(root, Vector3(x0, F, z0), Vector3(x1, F, z0), Vector3(0, 0, -1))
 	skirting_dirt(root, Vector3(x0, F, z0), Vector3(x0, F, z1), Vector3(-1, 0, 0))
-	decal(root, TOWN + "oil_stain.png", Vector3(12.5, F, 140.6), Vector3.DOWN, 2.0, 1.6, 0.3, Color(1, 1, 1, 0.8))
+	decal(root, PhotoTextures.GEN + "oil_drips.png", Vector3(12.5, F, 140.6), Vector3.DOWN, 2.0, 1.6, 0.3, Color(1, 1, 1, 0.8))
 	decal(root, HOUSE + "floor_grime.png", Vector3(3.0, F, 140.5), Vector3.DOWN, 8.0, 3.6, 0.3, Color(0.7, 0.68, 0.64, 0.6), Vector3(0, 0, 1))
 	decal(root, HOUSE + "mould.png", Vector3(x0, F + 0.9, 141.0), Vector3(-1, 0, 0), 2.6, 1.4, 0.3, Color(0.5, 0.56, 0.46, 0.8))
+	PhotoTextures.cobwebs(root, x0, z0, x1, z1, top - 0.4, rng, 3)
 	# the dock number over the door, NO SMOKING on the west wall
 	MillGuide.plaque(root, Vector3(6.3, F + 2.3, MillBuild.BACK_Z + 0.02), 0.0, "DOCK  04", Color(0.85, 0.82, 0.72), Color(0.12, 0.12, 0.1))
 	MillGuide.plaque(root, Vector3(x0 + 0.02, F + 1.9, 140.6), PI / 2.0, "NO  SMOKING", Color(0.85, 0.15, 0.1), Color(0.98, 0.95, 0.9))
@@ -197,17 +194,22 @@ static func _spinning(mi: MillInterior, root: Node3D, rng: RandomNumberGenerator
 	# moss round the puddle under the hole, rain run down the walls, oil under the frames
 	for i in 4:
 		var a := i * 1.6
-		decal(root, TOWN + "moss.png", Vector3(3.2 + cos(a) * 2.2, F, 149.0 + sin(a) * 1.8), Vector3.DOWN, 1.6, 1.2, 0.3, Color(0.75, 0.8, 0.7, 0.85),
+		decal(root, PhotoTextures.GEN + "moss_patches.png", Vector3(3.2 + cos(a) * 2.2, F, 149.0 + sin(a) * 1.8), Vector3.DOWN, 1.6, 1.2, 0.3, Color(0.75, 0.8, 0.7, 0.85),
 			Vector3(cos(a), 0, sin(a)))
 	for z: float in [146.0, 150.5, 154.6]:
 		decal(root, HOUSE + "runoff.png", Vector3(x0, F + 4.5, z), Vector3(-1, 0, 0), 1.6, 5.0, 0.3, Color(0.55, 0.5, 0.44, 0.75))
 		decal(root, HOUSE + "runoff.png", Vector3(x1, F + 4.5, z + 0.6), Vector3(1, 0, 0), 1.6, 5.0, 0.3, Color(0.55, 0.5, 0.44, 0.75))
 	for fz: float in [146.6, 150.2, 153.8]:
 		for fx: float in [-5.0, 0.6, 14.0]:
-			decal(root, TOWN + "oil_stain.png", Vector3(fx + rng.randf_range(-1.5, 1.5), F, fz), Vector3.DOWN, rng.randf_range(1.2, 2.2), 1.0, 0.3,
+			decal(root, PhotoTextures.GEN + "oil_drips.png", Vector3(fx + rng.randf_range(-1.5, 1.5), F, fz), Vector3.DOWN, rng.randf_range(1.2, 2.2), 1.0, 0.3,
 				Color(1, 1, 1, 0.7), Vector3(1, 0, 0))
 	skirting_dirt(root, Vector3(x0, F, z0), Vector3(x0, F, z1), Vector3(-1, 0, 0))
 	skirting_dirt(root, Vector3(x1, F, z0), Vector3(x1, F, z1), Vector3(1, 0, 0))
+	# spray paint on the walls, from after the mill shut
+	for g: Array in [[Vector3(x0 + 0.01, F + 1.6, 146.2), PI / 2.0, 0], [Vector3(x0 + 0.01, F + 1.4, 154.8), PI / 2.0, 2],
+			[Vector3(x1 - 0.01, F + 1.7, 148.6), -PI / 2.0, 1]]:
+		PhotoTextures.card(root, "graffiti_atlas.png", g[0], Basis(Vector3.UP, g[1]), Vector2(2.2, 2.2), 2, g[2])
+	PhotoTextures.cobwebs(root, x0, z0, x1, z1, MillBuild.B_LEVELS[0] - 0.4, rng, 4)
 	decal(root, HOUSE + "floor_grime.png", Vector3(4.5, F, 151.9), Vector3.DOWN, 10.0, 3.0, 0.3, Color(0.7, 0.68, 0.64, 0.6), Vector3(0, 0, 1))
 	MillWingDetail.poster(root, Vector3(6.6, F + 1.6, z0 + 0.01), 0.0, 3)
 	MillWingDetail.poster(root, Vector3(x1 - 0.01, F + 1.6, 153.6), -PI / 2.0, 1)
@@ -278,10 +280,12 @@ static func _weaving(mi: MillInterior, root: Node3D, rng: RandomNumberGenerator)
 			var x := rng.randf_range(x0 + 3.0, x1 - 3.0)
 			if x > MillBuild.AISLE.x - 1.0 and x < MillBuild.AISLE.y + 1.0:
 				continue
-			decal(root, TOWN + "oil_stain.png", Vector3(x, F, zc), Vector3.DOWN, rng.randf_range(1.0, 2.0), rng.randf_range(0.8, 1.4), 0.3,
+			decal(root, PhotoTextures.GEN + "oil_drips.png", Vector3(x, F, zc), Vector3.DOWN, rng.randf_range(1.0, 2.0), rng.randf_range(0.8, 1.4), 0.3,
 				Color(1, 1, 1, 0.75), Vector3(1, 0, 0), 30.0)
 	skirting_dirt(root, Vector3(x0, F, z1), Vector3(x1, F, z1), Vector3(0, 0, 1))
 	skirting_dirt(root, Vector3(x0, F, z0), Vector3(MillBuild.B_X.x, F, z0), Vector3(0, 0, -1))
+	for g: Array in [[Vector3(-12.0, F + 1.8, z1 - 0.01), PI, 3], [Vector3(16.0, F + 1.6, z1 - 0.01), PI, 0], [Vector3(-30.0, F + 1.7, z0 + 0.01), 0.0, 1]]:
+		PhotoTextures.card(root, "graffiti_atlas.png", g[0], Basis(Vector3.UP, g[1]), Vector2(2.6, 2.6), 2, g[2])
 	decal(root, HOUSE + "floor_grime.png", Vector3(4.5, F, 170.0), Vector3.DOWN, 4.0, 24.0, 0.3, Color(0.7, 0.68, 0.64, 0.6), Vector3(0, 0, 1), 34.0)
 	MillWingDetail.poster(root, Vector3(-3.4, F + 1.7, z0 + 0.01), 0.0, 0, Vector2(0.7, 0.7))
 	MillWingDetail.poster(root, Vector3(12.6, F + 1.7, z0 + 0.01), 0.0, 1, Vector2(0.7, 0.7))
