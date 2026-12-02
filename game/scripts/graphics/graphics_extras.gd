@@ -519,14 +519,15 @@ func _update_camera() -> void:
 	_attributes.dof_blur_near_transition = 0.18
 
 
-## Mist is thick on a foggy night, thin on a clear day.
+## Mist is thick on a foggy night, thin on a clear day, between the two in
+## normal weather.
 func _update_mist() -> void:
 	var presets := main.get_node_or_null("LightingPresets")
 	var amount := 1.0
 	if presets:
-		var foggy: bool = presets.get("weather") == "foggy"
-		var day: bool = (presets.call("preset") as LightingPreset).sky_sun_disc > 0.4
-		amount = (1.0 if foggy else 0.4) * (0.6 if day else 1.0)
+		var thick: float = {"foggy": 1.0, "normal": 0.6}.get(presets.get("weather"), 0.4)
+		var day: bool = (presets.call("preset") as LightingPreset).sky_sun_disc > 0.2
+		amount = thick * (0.6 if day else 1.0)
 	_mist_mat.set_shader_parameter("amount", amount)
 
 

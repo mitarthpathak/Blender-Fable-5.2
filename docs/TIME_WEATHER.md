@@ -1,8 +1,10 @@
 # Time of day and weather
 
-Free roam has six times and two weathers: twelve looks. Each is one
-`LightingPreset` file in `game/presets/` that can be opened in the Godot
-inspector and tuned by hand; `game/scripts/lighting_preset.gd` documents
+Free roam has six times and three weathers (Sunny, Normal, Foggy): eighteen
+looks. Sunny and Foggy are one `LightingPreset` file each per time in
+`game/presets/` (Sunny is the `_clear` file), which can be opened in the
+Godot inspector and tuned by hand. Normal is made from those two when the
+game starts (see [Weather](#weather-sunny-normal-foggy)); `game/scripts/lighting_preset.gd` documents
 every field. `game/scripts/lighting_presets.gd` applies them.
 
 ![All eight looks on Low: front door, junction, living room](../game/screenshots/time_weather/sheet_all.jpg)
@@ -52,7 +54,7 @@ At 03:00 the moon keeps the direction it has in the house model (high in
 the south, through the front windows), because the interior was lit for it
 and 03:00 Foggy must stay exactly the old Night.
 
-## The twelve looks
+## The twelve looks in the files (Sunny and Foggy)
 
 | File | Sky | Fog | Key light | Street lights | Porch lights | Lamps in the house | Neighbours' lit windows |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -91,9 +93,27 @@ and 20:00 and off at 10:00 and 13:00. Each preset decides, with these fields:
 When a look changes, lights do not snap: their energy fades with everything
 else.
 
+## Weather: Sunny, Normal, Foggy
+
+| Weather | Files | What it is |
+| --- | --- | --- |
+| Sunny | `<time>_clear.tres` | clear sky, a little haze, sharp sun shadows by day; at night a clear sky with the moon and stars |
+| Normal | none: made at load | an ordinary autumn day: the sky half covered in cloud, some haze and a little fog in the distance, the sun a little softer and its disc veiled; shadows still on by day |
+| Foggy | `<time>_foggy.tres` | the foggy town: thick fog, a flat sky, soft shadowless light by day |
+
+Normal is `LightingPresets.normal_of(clear, foggy)`: every number and colour
+30 % of the way from Sunny to Foggy (`NORMAL_MIX`), then more cloud
+(`sky_clouds` + 0.25), a dimmer sun disc and fewer stars, and a softer sun.
+The lights (street, porch, house lamps, lit windows) and the sun's angle are
+Sunny's. Tuning Sunny or Foggy tunes Normal with them; `--look-selftest`
+checks that every Normal look lies between the two.
+
+The menus show Sunny / Normal / Foggy. Settings files and the command line
+use `clear`, `normal` and `foggy` (`--weather=normal`, `--preset=1300_normal`).
+
 ## Changing the look
 
-- **F4** opens the World menu: the six times, Clear / Foggy, brightness,
+- **F4** opens the World menu: the six times, Sunny / Normal / Foggy, brightness,
   graphics Low / High, and FREEZE TIME.
 - **F2** steps to the next time.
 - A change cross-fades over 4 seconds: sky, fog, ambient, exposure, the
@@ -111,7 +131,7 @@ else.
 
 Command line: `--preset=1000_clear`, or `--time=10 --weather=clear`;
 `--clock` starts with time running; `--look-selftest` fades through all
-twelve looks, checks the sun (due south at 12:15, rising about 07:00 and
+eighteen looks, checks that Normal lies between Sunny and Foggy, checks the sun (due south at 12:15, rising about 07:00 and
 setting about 17:35), runs the clock and toggles the camera and the menu.
 
 ## Indoors and outdoors

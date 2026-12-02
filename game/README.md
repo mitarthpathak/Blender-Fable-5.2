@@ -225,9 +225,10 @@ Added on the `town-v1` branch. Everything above still works as before.
 
 ![All eight looks on Low: front door, junction, living room](screenshots/time_weather/sheet_all.jpg)
 
-Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by two weathers
-(Clear, Foggy): twelve looks, each a `LightingPreset` resource in `presets/`
-(`0300_clear.tres` ... `2000_foggy.tres`). The sun stands where it really
+Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by three weathers
+(Sunny, Normal, Foggy): eighteen looks. Sunny and Foggy are `LightingPreset`
+resources in `presets/` (`0300_clear.tres` ... `2000_foggy.tres`); Normal is
+made from the two at load: more cloud, some haze, a softer sun. The sun stands where it really
 would in late October at 42° north, and follows its real path while the
 clock runs. **`docs/TIME_WEATHER.md`**
 describes each one, the sun and moon angles, which lights are on, and how
@@ -252,7 +253,7 @@ multiplies the look's exposure, so 100 % is the look as authored.
 Command line: `--preset=1000_clear` (or `--time=10 --weather=clear`),
 `--clock`, `--brightness=1.2`, `--preset-check` (applies 03:00 Foggy over
 the original setup and lists any value that changed: 64 values, all
-identical, on High and Low), `--look-selftest` (fades through all twelve, checks the sun,
+identical, on High and Low), `--look-selftest` (fades through all eighteen, checks the sun and Normal,
 runs the clock, toggles the camera and the menu), and `--preset-shots
 [--quality=low] [--views=...] [--presets=...]`. `--env=prop:value,...`
 overrides Environment properties for experiments.
