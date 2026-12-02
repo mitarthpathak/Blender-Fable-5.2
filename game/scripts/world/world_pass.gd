@@ -75,6 +75,7 @@ func build() -> void:
 	rng.seed = 2026
 	_find_meshes()
 	open_mill_road()
+	CountyRoad.attach(self)             # the road down to the mill: fixed and filled in (county_road.gd)
 	mill_outside()
 	mill_lights()
 	cars()
