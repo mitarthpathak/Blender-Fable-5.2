@@ -60,6 +60,11 @@ var _ridge := FastNoiseLite.new()
 var _near_nodes: Array[MultiMeshInstance3D] = []
 var _far_nodes: Array[MultiMeshInstance3D] = []
 var _quality := ""
+var _ground: TriangleMesh
+## Every tree planted in the wood (WoodFloor puts leaves and roots round them).
+var tree_xforms: Array[Transform3D] = []
+## [node, {"high": range, "low": range}, shadow on High]: WoodFloor's chunks.
+var ranged: Array = []
 
 
 static func attach(world_pass: WorldPass) -> Dictionary:
@@ -101,7 +106,10 @@ func build() -> void:
 	_terrain(ground, lawn)
 	_far_ring(lawn)
 	_plains(lawn)
+	_ground = ground
 	_wood(ground)
+	stats["floor"] = WoodFloor.new(self).build()   # grass, logs, stumps, stones under the trees (wood_floor.gd)
+	_apply_quality(_quality if _quality != "" else "high")
 	stats["ms"] = Time.get_ticks_msec() - t0
 
 
@@ -440,6 +448,7 @@ func _wood(ground: TriangleMesh) -> void:
 			basis = Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.09)) * basis
 			basis = basis.scaled(Vector3.ONE * rng.randf_range(0.85, 1.45))
 			var xf := Transform3D(basis, Vector3(p.x, y - 0.12, p.y))
+			tree_xforms.append(xf)
 			var key := Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
 			if not groups.has(key):
 				groups[key] = []
@@ -477,6 +486,11 @@ func _apply_quality(level: String) -> void:
 	for node in _far_nodes:
 		node.visibility_range_begin = NEAR_RANGE[key]
 		node.visibility_range_end = FAR_RANGE[key]
+	for r: Array in ranged:
+		var node := r[0] as GeometryInstance3D
+		node.visibility_range_end = r[1][key]
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key == "high" and r[2] \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _chunk(mesh: Mesh, list: Array) -> MultiMeshInstance3D:
@@ -499,7 +513,36 @@ func _chunk(mesh: Mesh, list: Array) -> MultiMeshInstance3D:
 	return node
 
 
+## Where something can stand at p: on the map's ground or the terrain, with
+## nothing solid over it. INF if a wall, a car or a building is in the way.
+func spot(p: Vector2) -> Vector3:
+	var y := terrain_y(p.x, p.y)
+	var hit := _ground.intersect_segment(Vector3(p.x, 80.0, p.y), Vector3(p.x, -80.0, p.y))
+	if not hit.is_empty():
+		y = (hit["position"] as Vector3).y
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 30.0, p.y), Vector3(p.x, y - 0.4, p.y))
+	var solid := get_world_3d().direct_space_state.intersect_ray(q)
+	if not solid.is_empty():
+		var body := solid["collider"] as Node
+		var owner_name := String(body.get_parent().name) if body.get_parent() else String(body.name)
+		# soft ground is fine; tarmac, paving and anything standing up is not
+		if not (owner_name.begins_with("ground_lawns") or owner_name.begins_with("ground_mill_road")
+				or owner_name.begins_with("ground_beyond") or owner_name.begins_with("backdrop_mill_ground")):
+			return Vector3.INF
+		if (solid["position"] as Vector3).y > y + 0.3:
+			return Vector3.INF
+	return Vector3(p.x, y, p.y)
+
+
 ## How far p is from the nearest place the player can walk.
+func play_distance(p: Vector2) -> float:
+	return _play_distance(p)
+
+
+func in_buildings(p: Vector2) -> bool:
+	return _in_buildings(p)
+
+
 func _play_distance(p: Vector2) -> float:
 	var best := INF
 	for r: Rect2 in PLAY:
@@ -529,12 +572,12 @@ func _far_tree(seed_: int, bark: Material) -> ArrayMesh:
 	for i in 4:
 		var t := i / 3.0
 		trunk.append(lean * t * t + Vector3(0.0, t * 7.4, 0.0))
-	_tube(st, trunk, [0.27, 0.17, 0.09, 0.02], 4)
+	tube(st, trunk, [0.27, 0.17, 0.09, 0.02], 4)
 	for b in 5:
 		var base: Vector3 = trunk[1].lerp(trunk[2], rng.randf_range(0.0, 1.0))
 		var a := b * 2.4 + rng.randf_range(-0.4, 0.4)
 		var tip := base + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(1.3, 2.3) + Vector3(0.0, rng.randf_range(1.2, 2.4), 0.0)
-		_tube(st, [base, tip], [0.07, 0.015], 3)
+		tube(st, [base, tip], [0.07, 0.015], 3)
 	st.generate_normals()
 	st.generate_tangents()
 	var mesh := st.commit()
@@ -543,7 +586,7 @@ func _far_tree(seed_: int, bark: Material) -> ArrayMesh:
 	return mesh
 
 
-func _tube(st: SurfaceTool, pts: Array, radii: Array, sides: int) -> void:
+static func tube(st: SurfaceTool, pts: Array, radii: Array, sides: int) -> void:
 	var rings: Array = []
 	for i in pts.size():
 		var p: Vector3 = pts[i]

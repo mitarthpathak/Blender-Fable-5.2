@@ -199,6 +199,14 @@ At load the game now builds:
   - Up close each one is the mill road's own alder model. Past 85 m on High
     (55 m on Low) it becomes a 55-triangle stand-in.
   - Trees go in 48 m squares, so the wood costs a few dozen draw calls.
+- **The wood floor** (`game/scripts/world/wood_floor.gd`). It is thickest by the
+  edge walls, where the player sees it up close, and thins out to 90 m.
+  - Grass clumps, tufts and weeds (the town's own kit meshes) grow in patches.
+  - Dead leaves drift round the tree feet.
+  - Fallen trunks 3 to 8 m long lie along the slope, beside stumps.
+  - Stones sit half sunk, with loose branches and low dead shrubs.
+  - Small things are drawn to 52 m (34 m on Low) and big ones to 95 m (60 m).
+    Only High draws their shadows.
 
 The cards `backdrop_valley` and `backdrop_ends` are hidden. The land has no
 collision; the edge walls keep the player in. `-- --no-surround` leaves all of
