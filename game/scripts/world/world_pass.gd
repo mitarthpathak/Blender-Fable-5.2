@@ -74,6 +74,7 @@ func build() -> void:
 	var t0 := Time.get_ticks_msec()
 	rng.seed = 2026
 	_find_meshes()
+	stats["photo_textures"] = PhotoTextures.apply_town(town)   # wet asphalt, clapboard siding (photo_textures.gd)
 	open_mill_road()
 	CountyRoad.attach(self)             # the road down to the mill: fixed and filled in (county_road.gd)
 	mill_outside()
@@ -592,7 +593,7 @@ func town_details() -> void:
 				if rng.randf() < 0.6:
 					grass.append(plant(p + out * 0.1 + along * rng.randf_range(-0.4, 0.4), 0.7))
 			elif r < 0.50:                 # a drift of wet leaves against the kerb
-				decal("leaf_litter.png", p + out * 0.3, Vector3.DOWN, 0.7, rng.randf_range(1.0, 2.0), 0.4,
+				decal(PhotoTextures.GEN + "fallen_leaves_ground.png", p + out * 0.3, Vector3.DOWN, 0.7, rng.randf_range(1.0, 2.0), 0.4,
 					Color(0.85, 0.8, 0.75), along, 40.0)
 			elif r < 0.57:
 				decal("litter.png", p + out * 0.35, Vector3.DOWN, 0.6, 0.9, 0.4, Color(0.9, 0.9, 0.9), along, 34.0)
@@ -623,7 +624,7 @@ func town_details() -> void:
 					decal("oil_stain.png", at, Vector3.DOWN, rng.randf_range(0.5, 1.0), rng.randf_range(0.5, 1.0), 0.3,
 						Color(0.55, 0.5, 0.45, 0.5), spin, 30.0)
 				else:
-					decal("leaf_litter.png", at, Vector3.DOWN, rng.randf_range(0.8, 1.5), rng.randf_range(0.8, 1.5), 0.3,
+					decal(PhotoTextures.GEN + "fallen_leaves_ground.png", at, Vector3.DOWN, rng.randf_range(0.8, 1.5), rng.randf_range(0.8, 1.5), 0.3,
 						Color(0.85, 0.8, 0.75), spin, 36.0)
 			"ground_road":
 				if counts["ground_road"] >= 60:
@@ -637,7 +638,7 @@ func town_details() -> void:
 			"ground_lawns":
 				if counts["ground_lawns"] >= 60:
 					continue
-				decal("leaf_litter.png", at, Vector3.DOWN, rng.randf_range(1.2, 2.6), rng.randf_range(1.2, 2.6), 0.4,
+				decal(PhotoTextures.GEN + "fallen_leaves_ground.png", at, Vector3.DOWN, rng.randf_range(1.2, 2.6), rng.randf_range(1.2, 2.6), 0.4,
 					Color(0.9, 0.85, 0.8), spin, 40.0)
 		counts[hit[0]] += 1
 	stats["town_spots"] = counts

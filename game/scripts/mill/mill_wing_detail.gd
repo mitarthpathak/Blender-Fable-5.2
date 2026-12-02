@@ -49,7 +49,11 @@ const DOORS := [
 ]
 
 
+static var _paper_spots: Array = []     # Transform3D of each paper on a floor or a table
+
+
 static func build(mi: MillInterior, root: Node3D) -> void:
+	_paper_spots.clear()
 	var f := MillKit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1957
@@ -67,6 +71,8 @@ static func build(mi: MillInterior, root: Node3D) -> void:
 	_staff(f, rng)
 	f.build(root, "wing_detail")
 	_decals(root, rng)
+	papers(root, _paper_spots, rng)
+	_posters(root)
 
 
 # --- Doors -------------------------------------------------------------------------------
@@ -103,12 +109,12 @@ static func _doorway(f: MillKit, d: Array, rng: RandomNumberGenerator) -> void:
 	var yaw := atan2(leaf_dir.x, leaf_dir.z) - PI / 2.0
 	var b := Basis(Vector3.UP, yaw)
 	var centre := hinge + leaf_dir * (leaf_w * 0.5) + dir_across * 0.02 + Vector3(0, 2.18 * 0.5 + 0.01, 0)
-	f.obox("wood", Transform3D(b, centre), Vector3(leaf_w, 2.18, 0.045), DOOR_WOOD, true)
+	f.obox("varnish", Transform3D(b, centre), Vector3(leaf_w, 2.18, 0.045), DOOR_WOOD, true)
 	var glazed := rng.randf() < 0.5
 	if glazed:
 		f.obox("glass_clear", Transform3D(b, centre + Vector3(0, 0.45, 0)), Vector3(leaf_w * 0.4, 0.55, 0.05))
-		f.obox("wood", Transform3D(b, centre + Vector3(0, 0.45 + 0.29, 0)), Vector3(leaf_w * 0.46, 0.04, 0.052), DOOR_WOOD * 0.85)
-		f.obox("wood", Transform3D(b, centre + Vector3(0, 0.45 - 0.29, 0)), Vector3(leaf_w * 0.46, 0.04, 0.052), DOOR_WOOD * 0.85)
+		f.obox("varnish", Transform3D(b, centre + Vector3(0, 0.45 + 0.29, 0)), Vector3(leaf_w * 0.46, 0.04, 0.052), DOOR_WOOD * 0.85)
+		f.obox("varnish", Transform3D(b, centre + Vector3(0, 0.45 - 0.29, 0)), Vector3(leaf_w * 0.46, 0.04, 0.052), DOOR_WOOD * 0.85)
 	f.obox("chrome", Transform3D(b, centre - Vector3(0, 0.95, 0)), Vector3(leaf_w - 0.04, 0.2, 0.05), Color(0.62, 0.62, 0.6))
 	var handle := hinge + leaf_dir * (leaf_w - 0.08) + Vector3(0, 1.0, 0)
 	for s: float in [-1.0, 1.0]:
@@ -185,10 +191,45 @@ static func _services(f: MillKit) -> void:
 
 static func _papers(f: MillKit, rng: RandomNumberGenerator, centre: Vector3, spread: float, count: int) -> void:
 	for i in count:
-		var p := centre + Vector3(rng.randf_range(-spread, spread), 0.004 + i * 0.001, rng.randf_range(-spread, spread))
-		var tone := rng.randf_range(0.75, 0.95)
-		f.obox("plaster", Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)), p),
-			Vector3(0.21, 0.004, 0.297), Color(tone, tone * 0.97, tone * 0.86))
+		var p := centre + Vector3(rng.randf_range(-spread, spread), 0.004 + i * 0.0015, rng.randf_range(-spread, spread))
+		_paper_spots.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p))
+
+
+## Papers, folders, clipboards and cards from gen/floor_papers_atlas.png, one
+## atlas cell each, lying flat where they fell.
+static func papers(root: Node3D, spots: Array, rng: RandomNumberGenerator) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.44, 0.44)
+	quad.orientation = PlaneMesh.FACE_Y
+	for t: Transform3D in spots:
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = PhotoTextures.atlas_card("floor_papers_atlas.png", 4, rng.randi_range(0, 15), true)
+		mi.transform = t
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 24.0
+		root.add_child(mi)
+
+
+## A safety poster from gen/safety_posters_atlas.png on a wall, facing `yaw`.
+static func poster(root: Node3D, at: Vector3, yaw: float, cell: int, size := Vector2(0.6, 0.6)) -> void:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = PhotoTextures.atlas_card("safety_posters_atlas.png", 2, cell, false)
+	mi.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+static func _posters(root: Node3D) -> void:
+	poster(root, Vector3(21.2, F + 1.6, 150.81), 0.0, 2)       # corridor: wash your hands
+	poster(root, Vector3(29.9, F + 1.6, 152.99), PI, 0)        # corridor: no smoking
+	poster(root, Vector3(36.0, F + 1.65, 146.19), PI, 3)       # lobby, by the stairs: first aid
+	poster(root, Vector3(20.01, F + 1.6, 145.0), PI / 2.0, 1)  # lobby: safety first
+	poster(root, Vector3(32.99, U + 1.6, 153.6), -PI / 2.0, 0) # staff room: no smoking
+	poster(root, Vector3(26.61, U + 1.6, 154.2), PI / 2.0, 1)  # staff room: safety first
 
 
 static func _bin(f: MillKit, at: Vector3, tipped: bool) -> void:
@@ -216,7 +257,7 @@ static func _lobby(f: MillKit, rng: RandomNumberGenerator) -> void:
 		f.obox("painted", Transform3D(Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, s * 0.22), ws + Basis(Vector3.UP, 0.4) * Vector3(0, 0.3, s * 0.07)),
 			Vector3(0.3, 0.62, 0.012), Color(0.95, 0.75, 0.1))
 	# a coat stand and a bench by the stair door, a fire extinguisher
-	f.box("wood", Vector3(35.2, F + 0.42, 145.75), Vector3(37.2, F + 0.47, 146.15), MillWing.WOOD_TOP, true)
+	f.box("varnish", Vector3(35.2, F + 0.42, 145.75), Vector3(37.2, F + 0.47, 146.15), MillWing.WOOD_TOP, true)
 	f.cylinder("painted", Vector3(33.3, F + 0.25, 145.95), Vector3(0, 0.55, 0), 0.08, 10, Color(0.7, 0.1, 0.08))
 	f.box("dark", Vector3(33.25, F + 0.82, 145.9), Vector3(33.35, F + 0.86, 146.0))
 
@@ -269,7 +310,7 @@ static func _corridor(f: MillKit, rng: RandomNumberGenerator) -> void:
 	# a mop bucket with its mop, a hose reel cabinet, a trolley against the wall
 	var mb := Vector3(30.3, F, 152.55)
 	f.cylinder("plastic", mb, Vector3(0, 0.3, 0), 0.2, 14, Color(0.95, 0.8, 0.15), false, 0.23)
-	f.rod("wood", mb + Vector3(0.05, 0.1, 0), mb + Vector3(0.25, 1.4, -0.1), 0.014, 5, Color(0.6, 0.5, 0.36))
+	f.rod("varnish", mb + Vector3(0.05, 0.1, 0), mb + Vector3(0.25, 1.4, -0.1), 0.014, 5, Color(0.6, 0.5, 0.36))
 	f.cylinder("linen", mb + Vector3(0, 0.05, 0), Vector3(0, 0.2, 0), 0.1, 8, Color(0.6, 0.58, 0.5))
 	f.box("painted", Vector3(23.9, F + 1.0, 150.8), Vector3(24.7, F + 1.8, 150.98), Color(0.75, 0.1, 0.08), true)
 	f.cylinder("dark", Vector3(24.3, F + 1.4, 150.98), Vector3(0, 0, 0.01), 0.25, 16)
@@ -290,8 +331,8 @@ static func _lab(f: MillKit, rng: RandomNumberGenerator) -> void:
 	# a chalkboard on the east wall, a projector on its cart
 	f.box("painted", Vector3(32.92, U + 0.9, 139.4), Vector3(32.98, U + 2.2, 143.0), Color(0.16, 0.26, 0.2))
 	for e: Array in [[U + 0.86, U + 0.9], [U + 2.2, U + 2.24]]:
-		f.box("wood", Vector3(32.9, float(e[0]), 139.36), Vector3(32.99, float(e[1]), 143.04), MillWing.WOOD_TOP)
-	f.box("wood", Vector3(32.82, U + 0.88, 139.4), Vector3(32.99, U + 0.9, 143.0), MillWing.WOOD_TOP)
+		f.box("varnish", Vector3(32.9, float(e[0]), 139.36), Vector3(32.99, float(e[1]), 143.04), MillWing.WOOD_TOP)
+	f.box("varnish", Vector3(32.82, U + 0.88, 139.4), Vector3(32.99, U + 0.9, 143.0), MillWing.WOOD_TOP)
 	for i in 5:
 		f.box("plaster", Vector3(32.95, U + 1.4 + i * 0.12, 139.8 + i * 0.4), Vector3(32.97, U + 1.41 + i * 0.12, 140.6 + i * 0.5), Color(0.55, 0.6, 0.56))
 	var pc := Vector3(27.0, U, 139.6)
@@ -380,8 +421,8 @@ static func _decals(root: Node3D, rng: RandomNumberGenerator) -> void:
 		for i in rng.randi_range(1, 2):
 			var p := Vector3(rng.randf_range(x0 + 0.6, x1 - 0.6), top, rng.randf_range(z0 + 0.6, z1 - 0.6))
 			var s := rng.randf_range(0.8, 1.8)
-			_decal(root, HOUSE + ("water_stain.png" if i == 0 else "stain_rings.png"), p, Vector3.UP, s, s, 0.4,
-				Color(0.62, 0.5, 0.34, 0.85), Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized())
+			_decal(root, PhotoTextures.GEN + "ceiling_water_stains.png", p, Vector3.UP, s * 1.2, s * 1.2, 0.4,
+				Color(1, 1, 1, 0.9), Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized())
 		# mould up in a corner
 		var corner := Vector3(x0 if rng.randf() < 0.5 else x1, top - 0.35, z0 if rng.randf() < 0.5 else z1)
 		var wall_dir := Vector3(signf(corner.x - cx), 0, 0)
@@ -392,10 +433,20 @@ static func _decals(root: Node3D, rng: RandomNumberGenerator) -> void:
 		var wp := [Vector3(rng.randf_range(x0 + 0.5, x1 - 0.5), y + rng.randf_range(1.2, 2.2), z0), Vector3(rng.randf_range(x0 + 0.5, x1 - 0.5), y + rng.randf_range(1.2, 2.2), z1),
 			Vector3(x0, y + rng.randf_range(1.2, 2.2), rng.randf_range(z0 + 0.5, z1 - 0.5)), Vector3(x1, y + rng.randf_range(1.2, 2.2), rng.randf_range(z0 + 0.5, z1 - 0.5))][wall_pick] as Vector3
 		var wn := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][wall_pick] as Vector3
-		if rng.randf() < 0.45:
+		var roll := rng.randf()
+		if roll < 0.4:
+			_decal(root, PhotoTextures.GEN + "peeling_paint.png", wp, wn, rng.randf_range(0.7, 1.3), rng.randf_range(0.7, 1.3), 0.3)
+		elif roll < 0.65:
 			_decal(root, HOUSE + "plaster_damage.png", wp, wn, rng.randf_range(0.6, 1.0), rng.randf_range(0.6, 1.0), 0.3)
 		else:
 			_decal(root, HOUSE + "crack.png", wp, wn, 1.4, 1.4, 0.3, Color(0.4, 0.38, 0.36))
+		# and low on another wall, paint coming away above the skirting
+		if rng.randf() < 0.5:
+			var other := (wall_pick + 2) % 4
+			var lp := [Vector3(rng.randf_range(x0 + 0.5, x1 - 0.5), y + 0.6, z0), Vector3(rng.randf_range(x0 + 0.5, x1 - 0.5), y + 0.6, z1),
+				Vector3(x0, y + 0.6, rng.randf_range(z0 + 0.5, z1 - 0.5)), Vector3(x1, y + 0.6, rng.randf_range(z0 + 0.5, z1 - 0.5))][other] as Vector3
+			var ln := [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][other] as Vector3
+			_decal(root, PhotoTextures.GEN + "peeling_paint.png", lp, ln, 0.8, 0.6, 0.3, Color(1, 1, 1, 0.9))
 		# where people walked, the floor is worn grey
 		_decal(root, HOUSE + "floor_grime.png", Vector3(cx, y, cz), Vector3.DOWN, (x1 - x0) * 0.7, (z1 - z0) * 0.7, 0.3,
 			Color(0.7, 0.68, 0.64, 0.55), Vector3(0, 0, 1))
@@ -411,7 +462,13 @@ static func _decals(root: Node3D, rng: RandomNumberGenerator) -> void:
 		var b := Basis(Vector3.UP, yaw)
 		var c := Vector3(float(w[1]), float(w[2]) + 0.6, MillWing.Z0) if yaw == 0.0 else Vector3(MillWing.X1, float(w[2]) + 0.6, float(w[1]))
 		_decal(root, HOUSE + "runoff.png", c + b * Vector3(0, 0, 0.02), b * Vector3(0, 0, -1), float(w[3]) * 0.9, 1.0, 0.3, Color(0.6, 0.55, 0.48, 0.7))
-		_decal(root, HOUSE + "rust_stain.png", c + b * Vector3(float(w[3]) * 0.35 + 0.06, -0.3, 0.02), b * Vector3(0, 0, -1), 0.25, 0.5, 0.3)
+		_decal(root, PhotoTextures.GEN + "rust_streaks.png", c + b * Vector3(float(w[3]) * 0.35 + 0.06, -0.3, 0.02), b * Vector3(0, 0, -1), 0.3, 0.55, 0.3)
+	# muddy footprints: in from the spinning hall, down the corridor, to the stairs and up
+	for fp: Array in [[Vector3(22.5, F, 151.9), Vector3(1, 0, 0)], [Vector3(26.2, F, 152.0), Vector3(1, 0, 0)],
+			[Vector3(29.9, F, 151.8), Vector3(1, 0, 0)], [Vector3(34.1, F, 153.8), Vector3(0, 0, 1)],
+			[Vector3(34.3, U, 147.5), Vector3(-1, 0, 0)], [Vector3(30.6, U, 147.4), Vector3(-1, 0, 0)],
+			[Vector3(27.6, F, 144.0), Vector3(0, 0, -1)]]:
+		_decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.85), fp[1] as Vector3)   # the trail walks up the image
 	# a calendar on the office wall
 	_decal(root, MILL_TEX + "calendar_1995.png", Vector3(33.2, U + 1.6, 144.6), Vector3(-1, 0, 0), 0.42, 0.6, 0.1)
 	# a puddle under the lobby's leaking window

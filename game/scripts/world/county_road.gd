@@ -192,7 +192,7 @@ func _verges() -> void:
 				grass.append(wp.plant(p + Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.3, 0.3)), 0.8))
 			if rng.randf() < 0.3:
 				var lx := ROAD_X.x + 0.4 if side == 0 else ROAD_X.y - 0.4
-				_decal(TEX + "leaf_litter.png", Vector3(lx, gy(lx, z), z), 0.9, rng.randf_range(1.4, 2.6), Color(0.85, 0.8, 0.74))
+				_decal(PhotoTextures.GEN + "fallen_leaves_ground.png", Vector3(lx, gy(lx, z), z), 0.9, rng.randf_range(1.4, 2.6), Color(0.85, 0.8, 0.74))
 		z += rng.randf_range(0.8, 1.6)
 	wp.scatter(wp._weed_mesh, weeds, "road_weeds")
 	wp.scatter(wp._grass_mesh, grass, "road_grass")

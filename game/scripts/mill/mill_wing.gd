@@ -101,9 +101,9 @@ static func _shell(k: MillKit) -> void:
 	k.box("tile", Vector3(X0, F - 0.3, Z0), Vector3(X1, F, Z1), Color.WHITE, true, "-y")
 	# the floor between, with the stairwell open over the flight
 	for r: Rect2 in [Rect2(X0, Z0, STAIR.position.x - X0, Z1 - Z0), Rect2(STAIR.position.x, Z0, X1 - STAIR.position.x, STAIR.position.y - Z0)]:
-		k.box("wall_cream", Vector3(r.position.x, G_TOP, r.position.y), Vector3(r.end.x, U - 0.03, r.end.y), Color.WHITE, true, "+y")
+		k.box("ceiling", Vector3(r.position.x, G_TOP, r.position.y), Vector3(r.end.x, U - 0.03, r.end.y), Color.WHITE, true, "+y")
 		k.box("tile", Vector3(r.position.x, U - 0.03, r.position.y), Vector3(r.end.x, U, r.end.y), Color.WHITE, true, "-y")
-	k.box("wall_cream", Vector3(X0, U_TOP, Z0), Vector3(X1, U_TOP + 0.25, Z1), Color.WHITE, false, "+y")
+	k.box("ceiling", Vector3(X0, U_TOP, Z0), Vector3(X1, U_TOP + 0.25, Z1), Color.WHITE, false, "+y")
 	# outer walls: south (the facade side) and east, with their windows
 	for fl: Array in [[F, G_TOP], [U, U_TOP]]:
 		wall2(k, true, X0 - 0.3, X1 + 0.3, Z0 - 0.3, Z0, fl[0], fl[1], _window_holes(fl[0], true))
@@ -234,7 +234,7 @@ static func chair(f: MillKit, at: Vector3, yaw: float, tilt := 0.0) -> void:
 
 
 ## A table: top on four legs.
-static func table(f: MillKit, c: Vector3, w: float, d: float, h := 0.76, top := "wood", top_col := WOOD_TOP) -> void:
+static func table(f: MillKit, c: Vector3, w: float, d: float, h := 0.76, top := "varnish", top_col := WOOD_TOP) -> void:
 	f.box(top, c + Vector3(-w * 0.5, h - 0.04, -d * 0.5), c + Vector3(w * 0.5, h, d * 0.5), top_col, true)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
@@ -245,7 +245,7 @@ static func table(f: MillKit, c: Vector3, w: float, d: float, h := 0.76, top := 
 ## A lab bench: a wooden top on a closed plywood body, from lo to hi in x and z.
 static func bench(f: MillKit, lo: Vector3, hi: Vector3, h := 0.9) -> void:
 	f.box("plywood", Vector3(lo.x + 0.03, lo.y, lo.z + 0.03), Vector3(hi.x - 0.03, lo.y + h - 0.05, hi.z - 0.03), Color(0.62, 0.5, 0.38), true)
-	f.box("wood", Vector3(lo.x, lo.y + h - 0.05, lo.z), Vector3(hi.x, lo.y + h, hi.z), WOOD_TOP)
+	f.box("varnish", Vector3(lo.x, lo.y + h - 0.05, lo.z), Vector3(hi.x, lo.y + h, hi.z), WOOD_TOP)
 
 
 ## An instrument on a bench: a grey case with a dark screen or dial and knobs.
@@ -274,7 +274,7 @@ static func plant(f: MillKit, at: Vector3, seed: int) -> void:
 	for i in 6:
 		var a := float(seed * 13 + i * 61) * 0.7
 		var lean := Vector3(cos(a), 0, sin(a)) * (0.18 + 0.06 * (i % 3))
-		f.rod("wood", at + Vector3(0, 0.4, 0), at + Vector3(0, 1.0 + 0.12 * (i % 3), 0) + lean, 0.008, 3, Color(0.4, 0.33, 0.24))
+		f.rod("varnish", at + Vector3(0, 0.4, 0), at + Vector3(0, 1.0 + 0.12 * (i % 3), 0) + lean, 0.008, 3, Color(0.4, 0.33, 0.24))
 
 
 ## A hospital bed, its head against the wall at `head` (facing +z turned by yaw).
@@ -363,10 +363,10 @@ static func shelf_unit(f: MillKit, lo: Vector3, hi: Vector3, seed: int) -> void:
 static func _lobby(f: MillKit) -> void:
 	# reception: a counter with a return, a lower desk behind it, its things left as they were
 	f.box("plywood", Vector3(29.6, F, 141.0), Vector3(33.0, F + 1.02, 141.45), Color(0.6, 0.46, 0.34), true)
-	f.box("wood", Vector3(29.5, F + 1.02, 140.92), Vector3(33.1, F + 1.08, 141.55), WOOD_TOP)
+	f.box("varnish", Vector3(29.5, F + 1.02, 140.92), Vector3(33.1, F + 1.08, 141.55), WOOD_TOP)
 	f.box("plywood", Vector3(32.55, F, 141.45), Vector3(33.0, F + 1.02, 143.6), Color(0.6, 0.46, 0.34), true)
-	f.box("wood", Vector3(32.48, F + 1.02, 141.45), Vector3(33.08, F + 1.08, 143.68), WOOD_TOP)
-	f.box("wood", Vector3(29.8, F + 0.72, 141.45), Vector3(32.55, F + 0.76, 142.2), WOOD_TOP, true)
+	f.box("varnish", Vector3(32.48, F + 1.02, 141.45), Vector3(33.08, F + 1.08, 143.68), WOOD_TOP)
+	f.box("varnish", Vector3(29.8, F + 0.72, 141.45), Vector3(32.55, F + 0.76, 142.2), WOOD_TOP, true)
 	f.obox("painted", Transform3D(Basis(Vector3.UP, 0.25), Vector3(31.0, F + 0.96, 141.85)), Vector3(0.4, 0.38, 0.4), Color(0.74, 0.7, 0.6))
 	f.obox("dark", Transform3D(Basis(Vector3.UP, 0.25), Vector3(30.96, F + 0.98, 141.64)), Vector3(0.3, 0.24, 0.01))
 	f.box("plastic", Vector3(30.1, F + 0.76, 141.6), Vector3(30.35, F + 0.84, 141.82), Color(0.8, 0.8, 0.8))
@@ -391,7 +391,7 @@ static func _lobby(f: MillKit) -> void:
 	plant(f, Vector3(36.9, F, 139.1), 2)
 	plant(f, Vector3(36.9, F, 145.7), 3)
 	# the notice board on the wall by the hall, papers curling
-	f.box("wood", Vector3(21.0, F + 1.25, 146.16), Vector3(23.6, F + 2.15, 146.2), Color(0.55, 0.4, 0.26))
+	f.box("varnish", Vector3(21.0, F + 1.25, 146.16), Vector3(23.6, F + 2.15, 146.2), Color(0.55, 0.4, 0.26))
 	for i in 9:
 		var px := 21.15 + (i % 5) * 0.48
 		var py := F + 1.35 + (i / 5) * 0.4 + (i % 2) * 0.05
@@ -488,17 +488,17 @@ static func _ward(f: MillKit) -> void:
 static func _corridors(f: MillKit) -> void:
 	# handrails along the ground corridor, a bench and a coat stand in the vestibule
 	for r: Array in [[150.86, 20.2, 21.9], [150.86, 23.3, 30.9], [150.86, 32.3, 32.9], [152.94, 24.3, 26.9], [152.94, 28.5, 32.9]]:
-		f.rod("wood", Vector3(r[1], F + 0.9, r[0]), Vector3(r[2], F + 0.9, r[0]), 0.025, 6, Color(0.55, 0.4, 0.28))
-	f.box("wood", Vector3(X0 + 0.06, F + 0.42, 153.6), Vector3(X0 + 0.5, F + 0.47, 155.8), WOOD_TOP, true)
+		f.rod("varnish", Vector3(r[1], F + 0.9, r[0]), Vector3(r[2], F + 0.9, r[0]), 0.025, 6, Color(0.55, 0.4, 0.28))
+	f.box("varnish", Vector3(X0 + 0.06, F + 0.42, 153.6), Vector3(X0 + 0.5, F + 0.47, 155.8), WOOD_TOP, true)
 	for z: float in [153.8, 155.6]:
 		f.box("painted", Vector3(X0 + 0.1, F, z - 0.03), Vector3(X0 + 0.46, F + 0.42, z + 0.03), Color(0.3, 0.3, 0.29))
 	var cs := Vector3(23.6, F, 153.6)
-	f.rod("wood", cs, cs + Vector3(0, 1.8, 0), 0.025, 6, Color(0.45, 0.32, 0.22))
+	f.rod("varnish", cs, cs + Vector3(0, 1.8, 0), 0.025, 6, Color(0.45, 0.32, 0.22))
 	for a in 4:
-		f.rod("wood", cs + Vector3(0, 1.65, 0), cs + Vector3(cos(a * 1.57) * 0.18, 1.75, sin(a * 1.57) * 0.18), 0.012, 4, Color(0.45, 0.32, 0.22))
+		f.rod("varnish", cs + Vector3(0, 1.65, 0), cs + Vector3(cos(a * 1.57) * 0.18, 1.75, sin(a * 1.57) * 0.18), 0.012, 4, Color(0.45, 0.32, 0.22))
 	f.obox("fabric", Transform3D(Basis(Vector3.UP, 0.4), cs + Vector3(0.12, 1.25, 0.08)), Vector3(0.36, 0.8, 0.12), Color(0.3, 0.32, 0.36))
 	# upstairs: a bench and a fire extinguisher in the corridor
-	f.box("wood", Vector3(21.0, U + 0.42, 148.1), Vector3(23.0, U + 0.47, 148.55), WOOD_TOP, true)
+	f.box("varnish", Vector3(21.0, U + 0.42, 148.1), Vector3(23.0, U + 0.47, 148.55), WOOD_TOP, true)
 	f.cylinder("painted", Vector3(32.8, U + 0.25, 146.55), Vector3(0, 0.55, 0), 0.08, 10, Color(0.7, 0.1, 0.08))
 	f.box("painted", Vector3(33.3, U + 0.42, 155.6), Vector3(35.0, U + 0.47, 156.1), Color(0.3, 0.3, 0.29), true)
 
@@ -538,8 +538,8 @@ static func _training_room(f: MillKit) -> void:
 			chair(f, Vector3(cx + 0.4, U, 144.2), PI + 0.1 * (k % 3))
 	# the lecturer's stand at the front
 	var lec := Vector3(31.9, U, 142.4)
-	f.box("wood", lec + Vector3(-0.3, 0, -0.25), lec + Vector3(0.3, 1.0, 0.25), Color(0.5, 0.36, 0.24), true)
-	f.obox("wood", Transform3D(Basis(Vector3.FORWARD, 0.35), lec + Vector3(0.02, 1.08, 0)), Vector3(0.7, 0.04, 0.56), WOOD_TOP)
+	f.box("varnish", lec + Vector3(-0.3, 0, -0.25), lec + Vector3(0.3, 1.0, 0.25), Color(0.5, 0.36, 0.24), true)
+	f.obox("varnish", Transform3D(Basis(Vector3.FORWARD, 0.35), lec + Vector3(0.02, 1.08, 0)), Vector3(0.7, 0.04, 0.56), WOOD_TOP)
 	for c in 3:
 		fan(f, Vector3(23.6 + c * 3.4, U_TOP, 142.4), 0.3 * c)
 
@@ -583,7 +583,7 @@ static func _staff_room(f: MillKit) -> void:
 		f.cylinder("plaster", Vector3(29.4 + i * 0.35, U + 0.76, 152.5 + (i % 2) * 0.2), Vector3(0, 0.1, 0), 0.04, 10, Color(0.92, 0.9, 0.86))
 	# the kitchen counter along the north wall, a kettle, the fridge
 	f.box("plywood", Vector3(27.0, U, 156.05), Vector3(30.0, U + 0.86, 156.64), Color(0.62, 0.6, 0.56), true)
-	f.box("wood", Vector3(26.95, U + 0.86, 156.0), Vector3(30.05, U + 0.9, 156.64), Color(0.5, 0.5, 0.48))
+	f.box("varnish", Vector3(26.95, U + 0.86, 156.0), Vector3(30.05, U + 0.9, 156.64), Color(0.5, 0.5, 0.48))
 	f.cylinder("chrome", Vector3(27.6, U + 0.9, 156.3), Vector3(0, 0.22, 0), 0.09, 12, Color.WHITE, true, 0.07)
 	f.box("painted", Vector3(30.2, U, 156.0), Vector3(30.9, U + 1.6, 156.64), Color(0.88, 0.87, 0.82), true)
 	# a sofa against the east wall
