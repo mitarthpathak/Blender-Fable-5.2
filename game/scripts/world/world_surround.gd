@@ -63,6 +63,11 @@ var _quality := ""
 var _ground: TriangleMesh
 ## Every tree planted in the wood (WoodFloor puts leaves and roots round them).
 var tree_xforms: Array[Transform3D] = []
+## What WoodFloor laid on the ground, for what grows on it (WoodFungi):
+## logs as [centre, along, up, length, thickness (the 1 m mesh's scale)],
+## stumps as [transform, height of the 1-scale mesh].
+var fallen_logs: Array = []
+var stumps: Array = []
 ## [node, {"high": range, "low": range}, shadow on High]: WoodFloor's chunks.
 var ranged: Array = []
 
@@ -109,6 +114,7 @@ func build() -> void:
 	_ground = ground
 	_wood(ground)
 	stats["floor"] = WoodFloor.new(self).build()   # grass, logs, stumps, stones under the trees (wood_floor.gd)
+	stats["fungi"] = WoodFungi.new(self).build()   # bracket fungus and mushrooms on the logs and stumps (wood_fungi.gd)
 	stats["snags"] = WoodSnags.new(self).build()   # snapped trunks, leaning and uprooted trees, nests (wood_snags.gd)
 	stats["wrecks"] = WoodWrecks.new(self).build()   # cars left to rot past the wood's edge (wood_wrecks.gd)
 	stats["hunting"] = HuntingStands.new(self).build()   # hunters' stands and posted boards on the trees (hunting_stands.gd)

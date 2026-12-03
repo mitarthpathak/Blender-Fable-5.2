@@ -32,6 +32,7 @@ var _logs: Array[ArrayMesh] = []
 var _stones: Array[ArrayMesh] = []
 var _branch: ArrayMesh
 var _stumps: Array[ArrayMesh] = []
+var _stump_h: Array[float] = []      # how tall each stump mesh stands to its break
 var stats := {}
 
 
@@ -176,6 +177,7 @@ func _stump_mesh(seed_: int, bark: Material) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := r.randf_range(0.45, 0.9)
+	_stump_h.append(h)
 	var tip := Vector3(r.randf_range(-0.08, 0.08), h + r.randf_range(0.15, 0.35), r.randf_range(-0.08, 0.08))
 	WorldSurround.tube(st, [Vector3(0, -0.15, 0), Vector3(0, 0.08, 0), Vector3(0, h * 0.6, 0), Vector3(0, h, 0), tip],
 		[0.42, 0.3, 0.25, 0.22, 0.04], 9)
@@ -290,7 +292,10 @@ func _scatter() -> void:
 				var at := s.spot(p)
 				if at != Vector3.INF:
 					var sc := rng.randf_range(0.8, 1.3)
-					_batched(_stumps[rng.randi_range(0, 1)], _lie(at, 0.05 * sc, sc, 0.06), at)
+					var which := rng.randi_range(0, 1)
+					var xf := _lie(at, 0.05 * sc, sc, 0.06)
+					_batched(_stumps[which], xf, at)
+					s.stumps.append([xf, _stump_h[which]])
 					counts["stumps"] += 1
 			elif roll < 0.17:
 				var at := s.spot(p)
@@ -336,6 +341,7 @@ func _place_log(p: Vector2, d: float) -> bool:
 	var centre := (at + bt) * 0.5
 	centre.y = minf(centre.y, mid.y) + thick * 0.032      # sunk a little into the ground
 	_batched(_logs[rng.randi_range(0, 2)], Transform3D(basis, centre), centre)
+	s.fallen_logs.append([centre, along, up, length, thick])
 	return true
 
 
