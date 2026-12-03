@@ -12,6 +12,8 @@ extends Node
 ##   every direction and must never drop through the world or be thrown;
 ## - props: the physics props settle and stay at rest (nothing jitters,
 ##   nothing has fallen out);
+## - planted: grass, weeds, shrubs, fungus and trees stand on the ground,
+##   not floating over it or buried in it;
 ## - nodes: after all of it the scene holds no more nodes than it began with
 ##   (nothing is made every frame and left behind).
 
@@ -46,6 +48,7 @@ func _run() -> void:
 	await _ground()
 	await _walks()
 	await _props()
+	_floating()
 	# let everything that runs every frame run for ten seconds more
 	for i in 600:
 		await get_tree().physics_frame
@@ -210,3 +213,72 @@ func _props() -> void:
 	ok = ok and good
 	print("TEST stability: %d physics bodies, %d fell out, %d still moving: %s" % [bodies.size(), lost, jitter.size(), "PASS" if good else "FAIL"])
 
+
+## Things planted on the ground (grass, weeds, shrubs, fungus, stones,
+## trees) must stand on it: none floating above it or buried under it. Each
+## MultiMesh of them is sampled; its instances' feet are checked against the
+## ground (the collision in the town, WorldSurround's terrain in the wood).
+func _floating() -> void:
+	var surround: WorldSurround
+	for n in town.find_children("*", "Node3D", true, false):
+		if n is WorldSurround:
+			surround = n
+			break
+	var checked := 0
+	var bad := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for n in town.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		var nm := String(mmi.name).to_lower()
+		var mm := mmi.multimesh
+		if mm == null or mm.instance_count == 0 or not mmi.is_visible_in_tree():
+			continue
+		if not _planted(nm, mm):
+			continue
+		var xf := mmi.global_transform
+		var picks := mini(mm.instance_count, 60)
+		for i in picks:
+			var k := rng.randi_range(0, mm.instance_count - 1)
+			var foot := xf * mm.get_instance_transform(k).origin
+			var g := _ground_at(foot, surround)
+			if is_nan(g):
+				continue
+			checked += 1
+			var gap := foot.y - g
+			if gap > 0.3 or gap < -0.6:
+				var key := "%s [%s] under %s" % [mmi.name, mm.mesh.resource_name if mm.mesh else "", mmi.get_parent().name]
+				if not bad.has(key):
+					bad[key] = []
+				bad[key].append("(%.1f, %.2f, %.1f) %+.2f m" % [foot.x, foot.y, foot.z, gap])
+	var total := 0
+	for key: String in bad:
+		total += bad[key].size()
+		print("TEST   off the ground: %s x%d, e.g. %s" % [key, bad[key].size(), bad[key][0]])
+	var good := total <= checked / 100
+	ok = ok and good
+	print("TEST stability: %d planted things checked against the ground, %d floating or buried: %s" % [checked, total, "PASS" if good else "FAIL"])
+
+
+## Whether a MultiMesh holds things that grow or lie on the ground.
+func _planted(nm: String, mm: MultiMesh) -> bool:
+	var mesh := String(mm.mesh.resource_name).to_lower() if mm.mesh else ""
+	for w in ["grass", "weed", "shrub", "tuft", "clump", "mushroom", "stump", "tree", "overgrown"]:
+		if w in nm or w in mesh:
+			return true
+	return false
+
+
+## The ground under `p`: in the town (where the player walks) its collision;
+## in the wood, the terrain WorldSurround drew (its collision is coarser).
+func _ground_at(p: Vector3, surround: WorldSurround) -> float:
+	var flat := Vector2(p.x, p.z)
+	if surround and surround.play_distance(flat) > 0.5:
+		var s := surround.spot(flat)
+		return s.y if s != Vector3.INF else NAN
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p - Vector3(0, 3.0, 0))
+	q.collision_mask = 1
+	var hit := _space().intersect_ray(q)
+	if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.6:
+		return (hit["position"] as Vector3).y
+	return NAN
