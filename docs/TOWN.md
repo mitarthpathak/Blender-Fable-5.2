@@ -242,6 +242,15 @@ town and in the hollow by the mill yard): the same meshes and materials, with
 the car paint shader's age at full, sunk on flat tyres, tipped on the
 uneven ground, and grass grown up round them. No collision.
 
+## Hunters' things
+
+`game/scripts/world/hunting_stands.gd` puts two wooden stands at the wood's
+edge looking out over the county road and the north end of the town (four
+splayed posts, a platform at 3.4 m with rails, a ladder with a rung gone, a
+tin roof half slid off, a rusted folding chair), and nails old boards to
+some of the trees nearest the walls: PRIVATE LAND, NO HUNTING, KEEP OUT,
+painted on in Label3D.
+
 ## The wood's fence
 
 `game/scripts/world/wire_fence.gd` runs an old stock fence round the edge of
