@@ -99,6 +99,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--shots" in args:
 		await _take_screenshots(args)
+	elif "--door-selftest" in args:
+		DoorTest.run(self)          # swing every door through the player (scripts/door_test.gd)
 	elif "--selftest" in args:
 		await _self_test()
 	else:
@@ -235,8 +237,74 @@ func toggle_door(door: Node3D) -> void:
 	# in physics steps, so the door is drawn smoothly in between (physics interpolation)
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT) \
 		.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(door, "rotation:y", target, 0.9)
+	tween.tween_method(_swing_door.bind(door), door.rotation.y, target, 0.9)
 	_door_tweens[door] = tween
+
+
+## One step of a door's swing. A door is a static body turned by hand, so it
+## would sweep straight through the player and the physics would shove them
+## out wherever there was room, into a wall as easily as back into the room.
+## Instead the door eases the player along in front of it, as a real door
+## does, and stops against them only if they have nowhere to go (a wall
+## behind them).
+func _swing_door(angle: float, door: Node3D) -> void:
+	var before := door.rotation.y
+	var touching := _door_touches_player(door)
+	_turn_door(door, angle)
+	if touching or not _door_touches_player(door):
+		return
+	# away from the nearest point of the leaf a step further on than it will
+	# stand, by as much as the leaf would reach into the player
+	var hinge := Vector2(door.global_position.x, door.global_position.z)
+	var mid3 := door.global_transform * (door as MeshInstance3D).get_aabb().get_center()
+	var arm := (Vector2(mid3.x, mid3.z) - hinge).rotated(before - angle) * 2.0
+	var p := Vector2(player.global_position.x, player.global_position.z)
+	var nearest := hinge + arm * clampf((p - hinge).dot(arm) / arm.length_squared(), 0.0, 1.0)
+	var away := p - nearest
+	if away.length() < 0.001:
+		away = Vector2(-arm.y, arm.x)
+	var reach := 0.28 + 0.06 - away.length() + 0.02
+	_turn_door(door, before)
+	var push := Vector3(away.x, 0.0, away.y).normalized() * maxf(reach, 0.02)
+	var hit := player.move_and_collide(push)
+	if hit:                                      # slide along whatever it met
+		player.move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+	_turn_door(door, angle)
+	if _door_touches_player(door):
+		_turn_door(door, before)
+		if _door_tweens.has(door) and is_instance_valid(_door_tweens[door]):
+			(_door_tweens[door] as Tween).kill()
+
+
+## Turns a door and moves its collision with it at once (the engine would
+## only pass the new place to the physics later in the frame).
+func _turn_door(door: Node3D, angle: float) -> void:
+	door.rotation.y = angle
+	for c in door.get_children():
+		if c is CollisionObject3D:
+			(c as Node3D).force_update_transform()
+
+
+func _door_touches_player(door: Node3D) -> bool:
+	if not player:
+		return false
+	if not door.has_meta("bodies"):
+		var rids: Array[RID] = []
+		for c in door.find_children("*", "CollisionObject3D", true, false):
+			rids.append((c as CollisionObject3D).get_rid())
+		door.set_meta("bodies", rids)
+	var bodies: Array = door.get_meta("bodies")
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.28
+	capsule.height = 1.75
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = capsule
+	q.transform = Transform3D(Basis(), player.global_position + Vector3(0, 0.875, 0))
+	q.collision_mask = 1
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 16):
+		if hit["rid"] in bodies:
+			return true
+	return false
 
 
 # --- Lighting ----------------------------------------------------------------
