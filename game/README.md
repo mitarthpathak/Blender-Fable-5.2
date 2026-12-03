@@ -428,6 +428,12 @@ godot --path game -- --world=town --preset-shots --views=front_door,junction,sid
 godot --headless --path game --export-release "Halden Ridge Town" build_town/HaldenRidge.exe
 ```
 
+Every self-test (any `--...-selftest`) also counts the engine and script
+errors raised from the first frame to quit (`ErrorCatcher` in
+`scripts/error_catcher.gd`; warnings are not counted) and ends with
+`TEST no engine or script errors from start to quit (N): PASS`. A test
+that does what it should but logs an error still fails.
+
 After importing new town textures headless, run
 `python projects/03-town/godot_imports.py` and import again, so they are
 VRAM-compressed.
