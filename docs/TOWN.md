@@ -229,6 +229,15 @@ which way, three strands of barbed wire sagging between them (barbs every
 25 cm), snapped strands hanging, and a post down here and there with its wire
 trailing. It stops on tarmac, paving and buildings. Drawn to 70 m.
 
+## Dumped at the wood's edge
+
+`game/scripts/world/fly_tipping.gd` leaves heaps of what people dumped where the
+road and the streets meet the trees, 4.5 m past the edge walls: a stained
+mattress (flat or leant up), a fridge on its back with its door open, a sofa
+with its cushions slumped, a television with a cracked screen, tyres stacked
+or rolled apart, split bin bags, and boxes, planks and litter round them.
+Built from SmallProps and TownDetail's tyres and bags; drawn to 60 m.
+
 ## On the far hills
 
 `game/scripts/world/landmarks.gd` stands things on the hills above the wood,
