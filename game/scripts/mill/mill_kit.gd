@@ -152,6 +152,16 @@ static func material(key: String) -> Material:
 			"phone_plastic":           # the desk phone's moulded ABS: smooth, a soft sheen
 				m.roughness = 0.38
 				m.metallic_specular = 0.5
+			"cotton":                  # the ward's pillows and sheets: white cotton, the weave only in the relief
+				m.albedo_color = Color(0.93, 0.93, 0.9)
+				m.normal_enabled = true
+				m.normal_texture = PhotoTextures.bump_normal(load(TEX + "gen/woven_cloth.png"), 2.0)
+				m.roughness = 0.9
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.uv1_scale = Vector3(3.0, 3.0, 3.0)
+			"enamel":                  # enamelled steel: a nurse's tray, glossy white over dark rims
+				m.roughness = 0.22
+				m.metallic_specular = 0.6
 			"shadow":                  # the watcher: something that drinks the light
 				m.albedo_color = Color(0.012, 0.011, 0.012)
 				m.roughness = 0.95
@@ -306,6 +316,49 @@ func box(key: String, lo: Vector3, hi: Vector3, color := Color.WHITE, collide :=
 		var shape := BoxShape3D.new()
 		shape.size = (hi - lo).abs()
 		_shapes.append([shape, Transform3D(Basis.IDENTITY, (lo + hi) / 2.0)])
+
+
+## A smooth surface through a grid of points: `rows` is an Array of
+## PackedVector3Array, all the same length (row r, column c). Normals are
+## averaged at each point so cloth and cushions shade round, not faceted; uvs
+## run along the grid, `uv_size` metres to one texture repeat. `flip` turns
+## the front face over. Seen from both sides when the key's material is
+## double-sided (fabric, linen).
+func sheet(key: String, rows: Array, uv_size: Vector2, color := Color.WHITE, flip := false) -> void:
+	var nr := rows.size()
+	var nc := (rows[0] as PackedVector3Array).size()
+	var normals := PackedVector3Array()
+	normals.resize(nr * nc)
+	for r in nr - 1:
+		for c in nc - 1:
+			var a: Vector3 = rows[r][c]
+			var b: Vector3 = rows[r][c + 1]
+			var d: Vector3 = rows[r + 1][c]
+			var n := (b - a).cross(d - a)
+			for rc: Vector2i in [Vector2i(r, c), Vector2i(r, c + 1), Vector2i(r + 1, c), Vector2i(r + 1, c + 1)]:
+				normals[rc.x * nc + rc.y] += n
+	# uvs: distance along each row and down each column
+	var us := []
+	for r in nr:
+		var u := PackedFloat32Array([0.0])
+		for c in range(1, nc):
+			u.append(u[c - 1] + (rows[r][c] as Vector3).distance_to(rows[r][c - 1]))
+		us.append(u)
+	var s := _arrays(key)
+	for r in nr - 1:
+		for c in nc - 1:
+			var quad_ids := [Vector2i(r, c), Vector2i(r, c + 1), Vector2i(r + 1, c + 1), Vector2i(r + 1, c)]
+			var tri := [0, 2, 1, 0, 3, 2] if not flip else [0, 1, 2, 0, 2, 3]
+			for k in tri:
+				var id: Vector2i = quad_ids[k]
+				var n: Vector3 = normals[id.x * nc + id.y].normalized()
+				s[0].append(rows[id.x][id.y])
+				s[1].append(-n if flip else n)
+				var v := 0.0
+				for rr in id.x:
+					v += (rows[rr + 1][id.y] as Vector3).distance_to(rows[rr][id.y])
+				s[2].append(Vector2(us[id.x][id.y] / uv_size.x, v / uv_size.y))
+				s[3].append(color)
 
 
 ## A box of `size` placed by `xform` (centre and turn), uvs from its own axes.
