@@ -369,6 +369,17 @@ Where two walls meet, the web spans the angle; sometimes a smaller web hangs
 lower. Leaf litter drifts against the foot of the wall below. The player's
 own house is left as it is. In all: 49 webs and 36 leaf drifts on 9 houses.
 
+## Paper on the wind
+
+Sheets of old newspaper and flyers blow along the streets in gusts
+(`wind_litter.gd`): east along Ashgrove Street and south down Mill Road, as
+each street funnels the wind. They skip and flip when a gust is up and lie
+flat when it drops. Each sheet follows the road, pavement and paths by a ray
+every frame. Where the ground under it is anything else, or once it has gone
+34 m, it starts again upwind. Two plastic bags caught on the edge fences flap
+with the same gusts. In all: 11 sheets and 2 bags, moved only while the town
+is shown.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
