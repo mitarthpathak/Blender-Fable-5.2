@@ -140,6 +140,8 @@ func _ready() -> void:
 		_preset_shots.call_deferred()
 	elif "--look-selftest" in OS.get_cmdline_user_args():
 		_look_selftest.call_deferred()
+	elif "--switch-selftest" in OS.get_cmdline_user_args():
+		SwitchTest.run(self)          # flip everything fast, check it comes back whole (switch_test.gd)
 
 
 ## `-- --look-selftest`: fade through all eighteen looks, run the clock, toggle the
@@ -834,7 +836,8 @@ func _load_settings() -> void:
 			frozen = false
 		elif arg.begins_with("--brightness="):
 			brightness = clampf(float(arg.get_slice("=", 1)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-	if "--preset-shots" in args or "--town-perf" in args or "--selftest" in args or "--town-selftest" in args:
+	if "--preset-shots" in args or "--town-perf" in args or "--selftest" in args or "--town-selftest" in args \
+			or "--switch-selftest" in args:
 		frozen = true              # tests and screenshots never run the clock
 
 
