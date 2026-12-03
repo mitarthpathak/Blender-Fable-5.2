@@ -633,8 +633,12 @@ func _self_test() -> void:
 	f6.pressed = true
 	Input.parse_input_event(f6)
 	await get_tree().process_frame
-	f6.pressed = false
-	Input.parse_input_event(f6)
+	# a fresh event for the release: parsing one object twice warns (and is
+	# unsafe if the first is still queued)
+	var f6_up := InputEventAction.new()
+	f6_up.action = "free_camera"
+	f6_up.pressed = false
+	Input.parse_input_event(f6_up)
 	good = presets == null or presets.get("free_camera") == null
 	ok = ok and good
 	print("TEST feel: F6 behind a menu is ignored: %s" % ("PASS" if good else "FAIL"))
