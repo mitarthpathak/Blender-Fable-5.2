@@ -337,6 +337,49 @@ still under them. Sheets wrap the real shaft, measured from the ring at the
 mesh's foot. On 11 poles: about 25 notices and 360 staples, with no
 collision.
 
+## Left in the mill yard
+
+Two things the mill left in its receiving yard (`mill_yard_plant.gd`).
+
+- **A forklift** that died out in the yard. Its yellow paint is chalky and
+  rusted through at the sills. Its forks are down on a split pallet, the
+  front left tyre is flat so it sits down on that corner, the seat is torn,
+  a rag hangs on the overhead guard, and there is an oil stain under it.
+- **A builder's skip** along the facade west of the dock, its paint scabbed
+  with rust. It is filled with brick heaped to the rim at one end, boards
+  sticking up, a roll of carpet and bin bags, with a kitchen chair upside
+  down on top.
+
+Both have collision. Their spots keep clear of the truck, the bales, the
+physics crates and the path from the gate to the dock steps.
+
+## Cobwebs on the porches
+
+Cobwebs and drifted leaves sit in the sheltered corners of the neighbours'
+houses (`porch_webs.gd`), under the porch roofs and the eaves where nobody
+has swept for years. The corners are found by ray on each house's own mesh,
+because the porch roofs have no collision. A corner is a point round the
+house with:
+
+- a ceiling 1.6 to 3.4 m above the deck or the ground;
+- open air to at least one side, so it is not inside a room;
+- a wall within reach just under the ceiling.
+
+Where two walls meet, the web spans the angle; sometimes a smaller web hangs
+lower. Leaf litter drifts against the foot of the wall below. The player's
+own house is left as it is. In all: 49 webs and 36 leaf drifts on 9 houses.
+
+## Paper on the wind
+
+Sheets of old newspaper and flyers blow along the streets in gusts
+(`wind_litter.gd`): east along Ashgrove Street and south down Mill Road, as
+each street funnels the wind. They skip and flip when a gust is up and lie
+flat when it drops. Each sheet follows the road, pavement and paths by a ray
+every frame. Where the ground under it is anything else, or once it has gone
+34 m, it starts again upwind. Two plastic bags caught on the edge fences flap
+with the same gusts. In all: 11 sheets and 2 bags, moved only while the town
+is shown.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
