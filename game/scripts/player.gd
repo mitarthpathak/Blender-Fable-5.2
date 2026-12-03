@@ -196,6 +196,36 @@ func turn_camera(yaw: float) -> void:
 	_pivot.rotation.y += yaw
 
 
+## The spring arm keeps the camera off the walls along its own length, but it
+## starts over the right shoulder: with that shoulder against a wall the arm
+## began on the far side of it, and the camera showed the next room or the
+## outside. A sphere is swept from the head to the shoulder first, and the
+## shoulder offset shortened to where it stops.
+func _safe_shoulder() -> Vector3:
+	if _shoulder_probe == null:
+		_shoulder_probe = SphereShape3D.new()
+		_shoulder_probe.radius = 0.2
+	var from := _pivot.global_position
+	var to := _pivot.global_transform * SHOULDER
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _shoulder_probe
+	q.transform = Transform3D(Basis(), from)
+	q.motion = to - from
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	var safe := get_world_3d().direct_space_state.cast_motion(q)
+	return SHOULDER * (safe[0] if safe.size() > 0 else 1.0)
+
+
+var _shoulder_probe: SphereShape3D
+
+
+## Point the camera at `yaw` round the player (relative to the body) and
+## `pitch` up or down, as the mouse would leave it. Tools use it.
+func look_at_angles(yaw: float, pitch: float) -> void:
+	_pivot.rotation = Vector3(clampf(pitch, -1.2, 0.9), yaw, 0.0)
+
+
 ## Where the camera looks, as a world yaw (0 is -Z).
 func view_yaw() -> float:
 	return rotation.y + _pivot.rotation.y
@@ -355,3 +385,5 @@ func _physics_process(delta: float) -> void:
 	elif rig:
 		var length := ARM_LENGTH_AIMING if rig.aiming else ARM_LENGTH
 		_arm.spring_length = move_toward(_arm.spring_length, length, delta * 4.0)
+	if not first_person:
+		_arm.position = _safe_shoulder()

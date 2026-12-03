@@ -425,6 +425,7 @@ godot --headless --path game -- --world=town --town-selftest     # front door to
 godot --headless --path game -- --world=town --stability-selftest  # every walkable spot (town, house, mill, wing), walks, props, wood trees on the ground, leaks, script errors (~6 min)
 godot --headless --path game -- --world=town --door-selftest     # every door swung through a player in its way, then opened and shut fully
 godot --headless --path game -- --world=town --prop-selftest     # the player runs into every loose prop: none sinks, tunnels, lifts them or rolls for ever
+godot --headless --path game -- --world=town --camera-selftest   # the shoulder camera never in or past a wall: house, mill, wing (~10 min)
 godot --headless --path game -- --world=town --switch-selftest   # 300 fast random flips of time, weather, quality, menus, free camera; comes back whole
 godot --path game -- --world=town --town-perf --quality=low      # FPS, draw calls, triangles
 godot --path game -- --world=town --preset-shots --views=front_door,junction,side_street --out=res://screenshots/town

@@ -123,6 +123,8 @@ func _ready() -> void:
 		_open_front_doors()
 	if "--town-selftest" in args:
 		_self_test.call_deferred()
+	elif "--camera-selftest" in args:
+		CameraTest.run_camera(self)    # the shoulder camera never in or past a wall (camera_test.gd)
 	elif "--stability-selftest" in args:
 		StabilityTest.run(self)             # a sweep for falls, throws and restless props (scripts/stability_test.gd)
 	elif "--town-perf" in args:
