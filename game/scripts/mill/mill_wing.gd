@@ -36,6 +36,17 @@ const DOOR_H := 2.25
 const STAIR := Rect2(35.2, 149.2, 2.0, 6.4)   # the flight: x, z of its top, width, run (to z 155.6)
 const TUBE := Color(0.86, 0.96, 0.92)
 const DAY := Color(1.0, 0.95, 0.86)
+const DAY_COOL := Color(0.74, 0.84, 1.0)  # the cooler light through the lobby's opened windows
+## The lobby windows (centre x, south wall) whose curtains stand further open.
+const OPENED_WINDOWS := [22.5, 25.7]
+## The reception desk behind the counter (MillWing._lobby): its top's centre,
+## and the two ceiling tubes nearest it. KEY_TUBE is the desk's light: steady,
+## a little brighter, with a soft spot aimed down across the desktop and the
+## chair beside it. DIM_TUBE, over the floor between the doorway and the
+## counter, is turned down so it does not compete.
+const DESK_TOP := Vector3(31.2, F + 0.76, 141.85)
+const KEY_TUBE := Vector2(31.2, 143.6)
+const DIM_TUBE := Vector2(27.6, 141.2)
 const CREAM := Color(0.86, 0.85, 0.8)
 const WOOD_TOP := Color(0.62, 0.44, 0.28)
 
@@ -187,6 +198,10 @@ static func _stairs(k: MillKit, root: Node3D) -> void:
 ## A window: the glass (the mill's grimy, lit pane), a cream frame and sill,
 ## curtains half drawn under a brown valance, and the daylight it lets in.
 static func _window(mi: MillInterior, k: MillKit, f: MillKit, root: Node3D, yaw: float, along: float, floor_y: float, width: float) -> void:
+	# the lobby's west windows, left of the reception desk as you come in from the
+	# hall: their curtains drawn back a little further, and the light through
+	# them cooler and stronger, so it finds the sill and the radiator below
+	var opened: bool = yaw == 0.0 and floor_y == F and along in OPENED_WINDOWS
 	var b := Basis(Vector3.UP, yaw)
 	var h := 1.7
 	var y := floor_y + 1.0 + h * 0.5
@@ -206,6 +221,8 @@ static func _window(mi: MillInterior, k: MillKit, f: MillKit, root: Node3D, yaw:
 	var seed := int(along * 7.0)
 	for side: float in [-1.0, 1.0]:
 		var cover := 0.3 + 0.12 * float((seed + int(side)) % 3)
+		if opened:
+			cover *= 0.55
 		var x_out := side * (width * 0.5 + 0.28)
 		var x_in := side * (width * 0.5 - width * cover)
 		var n := int(absf(x_out - x_in) / 0.09)
@@ -214,6 +231,12 @@ static func _window(mi: MillInterior, k: MillKit, f: MillKit, root: Node3D, yaw:
 			var fold := 0.025 if i % 2 == 0 else -0.025
 			f.obox("curtain", Transform3D(b * Basis(Vector3.UP, fold * 6.0), c + b * Vector3(x, (top + bottom) * 0.5, 0.12 + fold)),
 				Vector3(0.1, top - bottom, 0.012))
+	if opened:
+		# low and close to the glass, so the sill and the radiator take it first
+		var cool := MillBuild.omni(root, c + b * Vector3(0, -0.75, 0.42), DAY_COOL, 0.3, 3.2)
+		cool.light_specular = 0.0          # no hot spot reflected in the glass
+		mi.window_lights.append([cool, 0.5, 2.6])
+		return
 	var light := MillBuild.omni(root, c + b * Vector3(0, 0.2, 1.1), DAY, 0.1, 6.5)
 	light.light_specular = 0.3
 	mi.window_lights.append([light, 0.08, 2.0])
@@ -601,6 +624,30 @@ static func _staff_room(f: MillKit) -> void:
 
 # --- Lights and signs -------------------------------------------------------------------
 
+## The reception desk's key light: a broad, soft spot from the tube fixture at
+## `at`, aimed across the desktop so its top and the chair's near side are the
+## brightest things in the lobby from the doorway. It dims with the tube (the
+## mill's horror takes both), and it is the only shadowed light on the desk.
+static func _desk_light(mi: MillInterior, root: Node3D, at: Vector3, mat: Material, seed: float) -> void:
+	var spot := SpotLight3D.new()
+	spot.position = at + Vector3(-0.35, -0.16, -0.15)      # the fixture's west end, by the chair's side
+	root.add_child(spot)
+	spot.look_at_from_position(spot.position, DESK_TOP + Vector3(0.1, 0, -0.1), Vector3.UP)
+	spot.light_color = TUBE.lerp(Color(1.0, 0.97, 0.9), 0.35)
+	spot.light_energy = 3.8
+	spot.spot_range = 5.0
+	spot.spot_angle = 34.0
+	spot.spot_angle_attenuation = 0.55      # a wide, soft-edged pool, not a stage spot
+	spot.spot_attenuation = 0.9
+	spot.light_size = 0.35                   # a long tube: soft-edged shadows
+	spot.shadow_enabled = true
+	spot.shadow_bias = 0.04
+	spot.light_specular = 0.6
+	spot.light_volumetric_fog_energy = 0.4
+	spot.light_bake_mode = Light3D.BAKE_DISABLED
+	mi.flickers.append({"light": spot, "mat": null, "base": 3.8, "emit": 0.0, "seed": seed, "kind": "lamp"})
+
+
 ## Ceiling tubes: [x, z, floor, failing].
 const TUBES := [
 	[23.2, 141.2, "G", false], [27.6, 141.2, "G", false], [31.2, 143.6, "G", true], [23.2, 144.6, "G", false],
@@ -637,13 +684,21 @@ static func _lights(mi: MillInterior, root: Node3D) -> void:
 		tube.position = at + Vector3(0, -0.13, 0)
 		tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(tube)
-		var light := MillBuild.omni(root, at + Vector3(0, -0.35, 0), TUBE, 1.35, 7.0, i % 6 == 1)
+		var here := Vector2(t[0], t[1])
+		var key: bool = t[2] == "G" and here == KEY_TUBE
+		var dim: bool = t[2] == "G" and here == DIM_TUBE
+		var base := 0.7 if key else (0.5 if dim else 1.35)
+		var emit := 4.2 if key else (1.0 if dim else 3.2)
+		mat.emission_energy_multiplier = emit
+		var light := MillBuild.omni(root, at + Vector3(0, -0.35, 0), TUBE, base, 7.0, i % 6 == 1)
 		light.distance_fade_enabled = true
 		light.distance_fade_begin = 30.0
 		light.distance_fade_length = 8.0
-		mi.flickers.append({"light": light, "mat": mat, "base": 1.35, "emit": 3.2, "seed": 40.0 + i * 3.7,
-			"kind": "tube" if t[3] else "lamp"})
-		if t[3]:
+		var kind: String = "tube" if t[3] and not key else "lamp"
+		mi.flickers.append({"light": light, "mat": mat, "base": base, "emit": emit, "seed": 40.0 + i * 3.7, "kind": kind})
+		if key:
+			_desk_light(mi, root, at, mat, 40.0 + i * 3.7)
+		if kind == "tube":
 			mi.sound_at("buzz", at, -20.0, true, root)
 	fix.build(root, "wing_tube_fixtures", false)
 

@@ -21,6 +21,8 @@ extends Node3D
 ##   --mill-selftest   walk from the yard into the mill and through it, and out
 ##   --wing-selftest   walk through the east wing, up its stairs, and out into the weaving shed
 ##   --mill-shots      screenshots inside [--out=dir] [--frames=n] [--views=a,b]
+##                     [--lock-exposure: eyes fully adjusted and the flicker clock
+##                     held, so two captures compare; --no-grain: see graphics_extras]
 
 const LAYER := 1
 const CUT := AABB(Vector3(0.95, -2.62, 136.74), Vector3(4.1, 3.7, 0.24))   # the dock door, through the facade
@@ -46,9 +48,12 @@ const VIEWS := {
 	# the east wing (MillWing)
 	"lobby": [Vector3(20.8, -0.85, 139.2), Vector3(33.0, -1.5, 143.6)],
 	"lobby_desk": [Vector3(26.8, -0.85, 145.9), Vector3(31.5, -1.4, 140.3)],
+	"office_close": [Vector3(30.1, -0.95, 143.7), Vector3(31.2, -1.7, 141.8)],
+	"office_sweep": [Vector3(28.9, -1.05, 143.0), Vector3(31.6, -1.75, 141.9)],
 	"wing_corridor": [Vector3(20.5, -0.85, 151.9), Vector3(33.0, -1.2, 151.9)],
 	"exam": [Vector3(24.6, -0.85, 150.3), Vector3(20.5, -1.7, 147.4)],
 	"ward": [Vector3(27.7, -0.85, 153.4), Vector3(31.0, -1.6, 156.5)],
+	"ward_close": [Vector3(28.7, -0.95, 153.7), Vector3(27.5, -1.9, 155.7)],
 	"stairs": [Vector3(34.1, -0.85, 156.3), Vector3(36.2, 0.6, 149.4)],
 	"training": [Vector3(32.4, 2.95, 145.7), Vector3(21.0, 1.9, 139.8)],
 	"training_side": [Vector3(20.6, 2.95, 145.6), Vector3(30.5, 2.0, 139.2)],
@@ -90,6 +95,7 @@ var _drone: AudioStreamPlayer
 var _cam_with_env: Camera3D
 var _quality := ""
 var _time := 0.0
+var _lock_exposure := false        # --mill-shots --lock-exposure: comparison captures
 var _noise := FastNoiseLite.new()
 var _oneshots: Array = []            # [player, interval, timer]
 var _prompt: Label
@@ -768,7 +774,10 @@ func show_hint(text: String, seconds := 4.0) -> void:
 # --- Every frame --------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	_time += delta
+	if not _lock_exposure:
+		_time += delta
+	else:
+		inside_since = 100.0
 	if player == null:
 		player = main.get("player") if main else null
 	var cam := get_viewport().get_camera_3d()
@@ -1213,6 +1222,7 @@ func _shots() -> void:
 	player = main.get("player")
 	if player:
 		player.visible = false
+	_lock_exposure = "--lock-exposure" in args
 	if "--lit" in args:
 		for l in aisle_lamps:
 			set_lamp(l, true)
