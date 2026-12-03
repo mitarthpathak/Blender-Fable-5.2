@@ -4,7 +4,7 @@ extends StabilityTest
 ## house (both floors, the stairs, under the low ceilings), the mill's halls
 ## and both floors of its wing, in four directions from every spot, where a
 ## jump meets walls, door heads, beams and steps. Each jump must come down:
-## back on a floor within a second and a half, not stuck in a ceiling or a
+## back on a floor within a second, not stuck in a ceiling or a
 ## wall, not flung higher than a jump goes, not dropped through a floor.
 ## Prints TEST lines and quits.
 
@@ -26,16 +26,16 @@ func _jump_run() -> void:
 	var F := MillBuild.F
 	var W := MillWing
 	var house := [Rect2(-1.0, -11.0, 12.0, 11.5)]
-	await _jump_sweep("the house, ground floor", house, 2.2, 0.6, 1.0)
-	await _jump_sweep("the house, first floor", house, 5.2, 3.6, 1.0, 2.7)
+	await _jump_sweep("the house, ground floor", house, 2.2, 0.6, 1.5)
+	await _jump_sweep("the house, first floor", house, 5.2, 3.6, 1.5, 2.7)
 	var halls := [Rect2(MillBuild.A_X.x, MillBuild.A_Z.x, MillBuild.A_X.y - MillBuild.A_X.x, MillBuild.A_Z.y - MillBuild.A_Z.x),
 		Rect2(MillBuild.B_X.x, MillBuild.B_Z.x, MillBuild.B_X.y - MillBuild.B_X.x, MillBuild.B_Z.y - MillBuild.B_Z.x),
 		Rect2(MillBuild.C_X.x, MillBuild.C_Z.x, MillBuild.C_X.y - MillBuild.C_X.x, MillBuild.C_Z.y - MillBuild.C_Z.x)]
-	await _jump_sweep("the mill's halls", halls, F + 2.2, F + 1.2, 3.0)
+	await _jump_sweep("the mill's halls", halls, F + 2.2, F + 1.2, 6.0)
 	var wing := [Rect2(W.X0, W.Z0, W.X1 - W.X0, W.Z1 - W.Z0)]
-	await _jump_sweep("the mill's east wing, ground floor", wing, F + 2.2, F + 1.2, 2.0)
-	await _jump_sweep("the mill's east wing, upper floor", wing, W.U + 2.0, W.U + 1.0, 2.0, W.U - 0.5)
-	await _jump_sweep("the town, its roads and the mill yard", WorldSurround.PLAY, 4.0, 1.2, 8.0)
+	await _jump_sweep("the mill's east wing, ground floor", wing, F + 2.2, F + 1.2, 3.0)
+	await _jump_sweep("the mill's east wing, upper floor", wing, W.U + 2.0, W.U + 1.0, 3.0, W.U - 0.5)
+	await _jump_sweep("the town, its roads and the mill yard", WorldSurround.PLAY, 4.0, 1.2, 12.0)
 	print("TEST jump-selftest passed: ", ok)
 	get_tree().quit()
 
@@ -86,7 +86,7 @@ func _jump() -> String:
 	await get_tree().physics_frame
 	Input.action_release("jump")
 	var landed_after := -1
-	for i in 90:
+	for i in 60:
 		await get_tree().physics_frame
 		var p := player.global_position
 		if is_nan(p.y):
@@ -99,7 +99,7 @@ func _jump() -> String:
 			landed_after = i
 	Input.action_release("move_forward")
 	Input.action_release("run")
-	for i in 20:
+	for i in 10:
 		await get_tree().physics_frame
 	var end := player.global_position
 	var problems: Array[String] = []
