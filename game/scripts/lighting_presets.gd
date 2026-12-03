@@ -2,10 +2,12 @@ class_name LightingPresets
 extends Node
 ## Time of day and weather for free roam, applied on top of what main.gd sets
 ## up. Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by three weathers
-## (Sunny, Normal, Foggy) make eighteen looks. Sunny ("clear") and Foggy are
+## (Sunny, Normal, Hazy, Foggy) make twenty-four looks. Sunny ("clear") and Foggy are
 ## LightingPreset resources in res://presets/ that can be tuned by hand in the
 ## inspector; Normal is made from the two at load (normal_of()): some of the
-## fog and haze, more cloud, a softer sun. docs/TIME_WEATHER.md describes them.
+## fog and haze, more cloud, a softer sun. Hazy is made the same way
+## (hazy_of()): a milky white overcast, bright soft light and pale distance.
+## docs/TIME_WEATHER.md describes them.
 ##
 ## The sun stands where it really would: late October at 42 degrees north
 ## (sun_angles()). Between two daylight times with the clock running it
@@ -34,12 +36,16 @@ const TIME_IDS := ["0300", "0600", "1000", "1300", "1700", "2000"]
 const TIME_LABELS := ["03:00", "06:00", "10:00", "13:00", "17:00", "20:00"]
 const WEATHERS := ["clear", "foggy"]
 ## The weathers to choose from, in menu order; "normal" has no files.
-const WEATHER_CHOICES := ["clear", "normal", "foggy"]
-const WEATHER_LABELS := {"clear": "Sunny", "normal": "Normal", "foggy": "Foggy"}
+const WEATHER_CHOICES := ["clear", "normal", "hazy", "foggy"]
+const WEATHER_LABELS := {"clear": "Sunny", "normal": "Normal", "hazy": "Hazy", "foggy": "Foggy"}
 ## How far Normal sits from Sunny towards Foggy.
 const NORMAL_MIX := 0.3
+## How far Hazy's fog sits towards Foggy, and how much its haze is brightened.
+const HAZY_MIX := 0.45
+const HAZY_LIFT := 1.25
+const HAZY_FOG := 0.2
 ## Looks from before the matrix, still accepted from old settings files and command lines.
-const ALIASES := {"night": "0300_foggy", "foggy_day": "1000_foggy", "dusk": "1700_foggy", "clear_day": "1000_clear"}
+const ALIASES := {"hazy_day": "1300_hazy", "night": "0300_foggy", "foggy_day": "1000_foggy", "dusk": "1700_foggy", "clear_day": "1000_clear"}
 const CHECK_LOOK := "0300_foggy"
 const SECTION := "lighting"
 const BRIGHTNESS_MIN := 0.5
@@ -119,6 +125,7 @@ func _ready() -> void:
 		for w in WEATHERS:
 			presets["%s_%s" % [t, w]] = load("res://presets/%s_%s.tres" % [t, w])
 		presets["%s_normal" % t] = normal_of(presets["%s_clear" % t], presets["%s_foggy" % t])
+		presets["%s_hazy" % t] = hazy_of(presets["%s_clear" % t], presets["%s_foggy" % t])
 	_setup_input()
 	_capture_base()
 	outdoor = not get_tree().get_nodes_in_group("outdoor_world").is_empty()
@@ -144,7 +151,7 @@ func _ready() -> void:
 		SwitchTest.run(self)          # flip everything fast, check it comes back whole (switch_test.gd)
 
 
-## `-- --look-selftest`: fade through all eighteen looks, run the clock, toggle the
+## `-- --look-selftest`: fade through all twenty-four looks, run the clock, toggle the
 ## free camera and the menu. Prints TEST lines and quits; needs no rendering.
 func _look_selftest() -> void:
 	# A test must not change the player's settings (the clock below would save
@@ -395,6 +402,70 @@ static func normal_of(clear: LightingPreset, foggy: LightingPreset) -> LightingP
 	m.sky_stars = clear.sky_stars * 0.5
 	m.key_angular_distance = maxf(m.key_angular_distance, clear.key_angular_distance * 2.0)
 	return m
+
+
+## Hazy weather for one time: a white overcast with a milky haze. Fog sits
+## HAZY_FOG of the way to Foggy (other values HAZY_MIX) but is pale and bright instead of grey, the
+## sky is a flat light cloud cover, the sun is dimmer and soft yet still casts
+## shadows, and colour is a little washed out. Lights and lamps are Sunny's.
+static func hazy_of(clear: LightingPreset, foggy: LightingPreset) -> LightingPreset:
+	var m := LightingPreset.new()
+	for info in clear.get_property_list():
+		if not (info["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var prop: String = info["name"]
+		var va = clear.get(prop)
+		var vb = foggy.get(prop)
+		if va is float or va is int:
+			m.set(prop, lerpf(va, vb, HAZY_MIX))
+		elif va is Color:
+			m.set(prop, (va as Color).lerp(vb, HAZY_MIX))
+		else:
+			m.set(prop, va)
+	for prop: String in ["street_lights_on", "street_energy_scale", "porch_lights_on", "porch_energy_scale",
+			"lamp_energy_scale", "window_glow_scale", "key_elevation_deg", "key_azimuth_deg", "use_model_angle", "time_hours"]:
+		m.set(prop, clear.get(prop))
+	m.weather = "hazy"
+	m.display_name = clear.display_name.replace("Clear", "Hazy")
+	# a veiled sun: dimmer than Sunny, very soft, shadows kept by day
+	m.key_shadows = clear.key_shadows
+	m.key_energy = lerpf(clear.key_energy, foggy.key_energy, 0.4)
+	m.outdoor_key_energy = lerpf(clear.outdoor_key_energy, foggy.outdoor_key_energy, 0.4)
+	m.key_angular_distance = maxf(clear.key_angular_distance * 5.0, 5.0)
+	m.key_color = _pale(clear.key_color.lerp(foggy.key_color, 0.5), 1.0)
+	# the light comes from the whole white sky, so the shade is lifted
+	m.ambient_energy = maxf(clear.ambient_energy, foggy.ambient_energy) * 1.05
+	m.outdoor_ambient_energy = maxf(clear.outdoor_ambient_energy, foggy.outdoor_ambient_energy) * 1.05
+	m.ambient_color = _pale(m.ambient_color, 1.04)
+	# milky distance: pale, nearly white, brighter than the grey of Foggy
+	for prop: String in ["distance_fog_color", "outdoor_distance_fog_color", "background_color", "sky_horizon_color"]:
+		m.set(prop, _pale(m.get(prop), HAZY_LIFT))
+	m.volumetric_fog_albedo = _pale(m.volumetric_fog_albedo, 1.05)
+	m.outdoor_volumetric_fog_emission = _pale(m.outdoor_volumetric_fog_emission, HAZY_LIFT)
+	# thinner than the colours suggest: the far end of a street still shows
+	for prop: String in ["distance_fog_density", "outdoor_distance_fog_density", "volumetric_fog_density", "outdoor_volumetric_fog_density"]:
+		m.set(prop, lerpf(clear.get(prop), foggy.get(prop), HAZY_FOG))
+	m.distance_fog_sky_affect = maxf(m.distance_fog_sky_affect, 0.8)
+	m.outdoor_sky_fog = maxf(m.outdoor_sky_fog, 0.6)
+	# a flat sheet of light cloud, the sun a bright smudge through it
+	m.sky_gradient = true
+	m.sky_top_color = _pale(clear.sky_top_color.lerp(m.sky_horizon_color, 0.7), 1.0)
+	m.sky_clouds = 0.95
+	m.sky_cloud_lit = _pale(clear.sky_cloud_lit.lerp(foggy.sky_cloud_lit, 0.3), HAZY_LIFT)
+	m.sky_cloud_shade = _pale(clear.sky_cloud_shade.lerp(foggy.sky_cloud_lit, 0.5), HAZY_LIFT)
+	m.sky_sun_disc = clear.sky_sun_disc * 0.3
+	m.sky_stars = 0.0
+	# washed-out colour and a gentle contrast
+	m.saturation = minf(clear.saturation, foggy.saturation) - 0.07
+	m.contrast = minf(clear.contrast, foggy.contrast) - 0.03
+	return m
+
+
+## `c` mostly greyed and lifted by `lift`: the colour of a milky haze.
+static func _pale(c: Color, lift: float) -> Color:
+	var g := c.get_luminance()
+	var p := Color(g, g, g * 1.01).lerp(c, 0.2) * lift
+	return Color(minf(p.r, 1.0), minf(p.g, 1.0), minf(p.b, 1.0), c.a)
 
 
 func _show_target() -> void:
