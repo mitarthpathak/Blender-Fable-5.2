@@ -282,6 +282,17 @@ so the land reads as a valley in a real county:
 They stand on WorldSurround's terrain and are drawn at any distance; the
 haze and fog take them as they take the hills.
 
+## Overgrown yards
+
+Nobody has mown in a long time (`overgrown_yards.gd`, called from
+`WorldPass.build`). Long grass and weeds come up along the foot of every
+house's walls and along both sides of the picket, board and chain-link
+fences, with a wild shrub in some yard corners. Only on lawn
+(`ground_lawns`/`ground_beyond`), never on paths, paving or the road, and
+never in the player's own yard (`TownDetail.HOME`). Built from the town kit's
+own grass and weed meshes as one MultiMesh per mesh, gone past 55 m. About
+1,300 pieces, 70 ms at load.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
