@@ -422,7 +422,7 @@ colour. In Clear Day it is drawn with its real materials.
 
 ```bash
 godot --headless --path game -- --world=town --town-selftest     # front door to the road, curbs, a porch, both ends
-godot --headless --path game -- --world=town --stability-selftest  # every walkable spot (town, house, mill, wing), walks, props, leaks (~6 min)
+godot --headless --path game -- --world=town --stability-selftest  # every walkable spot (town, house, mill, wing), walks, props, wood trees on the ground, leaks, script errors (~6 min)
 godot --path game -- --world=town --town-perf --quality=low      # FPS, draw calls, triangles
 godot --path game -- --world=town --preset-shots --views=front_door,junction,side_street --out=res://screenshots/town
 godot --headless --path game --export-release "Halden Ridge Town" build_town/HaldenRidge.exe
