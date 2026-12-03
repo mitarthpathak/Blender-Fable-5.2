@@ -15,6 +15,13 @@ extends Node3D
 ## the view.
 
 const LAYER := 4                       # bit 3
+## Below this mass (kg) the player does not stand or climb on a prop: they
+## walk through it and kick it aside (player.gd), so a bottle underfoot can
+## never lift them up or stop them dead.
+const LIGHT := 1.5
+## Rolling resistance, which Godot's physics leaves out: without it a can or a
+## cone knocked over on the road rolled on for ever. kind: angular damp.
+const ROLL_DAMP := {"can": 2.2, "bottle": 2.2, "cone": 2.6, "bucket": 1.8, "drum": 1.4, "tyre": 0.9}
 ## name: [mass kg, friction, bounce, sound]
 const KINDS := {
 	"cone": [2.5, 0.7, 0.15, "impact_wood"], "bucket": [1.2, 0.5, 0.25, "impact_metal"],
@@ -77,6 +84,8 @@ func _spawn() -> void:
 	print("physics props: %d" % props.size())
 	if "--physics-selftest" in OS.get_cmdline_user_args():
 		_self_test()
+	elif "--prop-selftest" in OS.get_cmdline_user_args():
+		PropTest.run(self)      # the player runs into every prop (scripts/prop_test.gd)
 
 
 func _drop(kind: String, from: Vector3) -> void:
@@ -99,8 +108,14 @@ func _drop(kind: String, from: Vector3) -> void:
 	body.continuous_cd = kind in ["can", "bottle", "plank", "box"]   # thin and light things tunnel through flat ground otherwise
 	body.contact_monitor = true
 	body.max_contacts_reported = 1
-	body.linear_damp = 0.05
-	body.angular_damp = 0.3 if kind != "tyre" else 0.1
+	body.linear_damp = 0.25
+	body.angular_damp = ROLL_DAMP.get(kind, 0.6)
+	if body.mass < LIGHT:
+		body.set_meta("light", true)
+		var main := get_tree().current_scene
+		var player := main.get("player") as PhysicsBody3D if main else null
+		if player:
+			player.add_collision_exception_with(body)
 	var shape := CollisionShape3D.new()
 	shape.shape = _shape(kind)
 	body.add_child(shape)

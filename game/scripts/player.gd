@@ -221,12 +221,45 @@ func _push_props(moving: Vector3) -> void:
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		var body := hit.get_collider() as RigidBody3D
-		if body == null:
+		if body == null or body.has_meta("light"):
 			continue
 		var dir := -hit.get_normal()
 		dir.y = maxf(dir.y, 0.0) * 0.3
 		var share := PUSH_SHARE * clampf(30.0 / maxf(body.mass, 1.0), 0.15, 1.0)
 		body.apply_impulse(dir.normalized() * speed * share * body.mass, hit.get_position() - body.global_position)
+
+
+## Light props (cans, bottles, buckets, boxes) are not collided with at all
+## (physics_props.gd): whatever the player's legs reach is kicked along ahead
+## of them, a little faster than they go, so it skitters off instead of
+## being climbed or trodden into the ground.
+func _kick_light_props(moving: Vector3) -> void:
+	var flat := Vector3(moving.x, 0.0, moving.z)
+	var speed := flat.length()
+	if speed < 0.2:
+		return
+	if _kick_shape == null:
+		_kick_shape = CapsuleShape3D.new()
+		_kick_shape.radius = 0.34
+		_kick_shape.height = 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _kick_shape
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, 0.5, 0))
+	q.collision_mask = 4
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		var body := hit["collider"] as RigidBody3D
+		if body == null or not body.has_meta("light"):
+			continue
+		var away := body.global_position - global_position
+		away.y = 0.0
+		var dir := (flat.normalized() + away.normalized() * 0.6).normalized()
+		var want := speed * 1.25
+		var along := body.linear_velocity.dot(dir)
+		if along < want:
+			body.apply_central_impulse((dir * (want - along) + Vector3.UP * 0.4) * body.mass)
+
+
+var _kick_shape: CapsuleShape3D
 
 
 ## Below this the player has dropped through a gap in the collision: the
@@ -302,6 +335,7 @@ func _physics_process(delta: float) -> void:
 	var before := velocity
 	move_and_slide()
 	_push_props(before)
+	_kick_light_props(before)
 	_catch_fall(delta)
 
 	var aiming := force_aim or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
