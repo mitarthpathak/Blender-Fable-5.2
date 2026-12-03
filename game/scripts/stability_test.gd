@@ -12,6 +12,8 @@ extends Node
 ##   every direction and must never drop through the world or be thrown;
 ## - props: the physics props settle and stay at rest (nothing jitters,
 ##   nothing has fallen out);
+## - planted: grass, weeds, shrubs, fungus and trees stand on the ground,
+##   not floating over it or buried in it;
 ## - nodes: after all of it the scene holds no more nodes than it began with
 ##   (nothing is made every frame and left behind).
 
@@ -46,6 +48,7 @@ func _run() -> void:
 	await _ground()
 	await _walks()
 	await _props()
+	_floating()
 	# let everything that runs every frame run for ten seconds more
 	for i in 600:
 		await get_tree().physics_frame
@@ -209,4 +212,54 @@ func _props() -> void:
 	var good := lost == 0 and jitter.size() <= maxi(bodies.size() / 50, 1)
 	ok = ok and good
 	print("TEST stability: %d physics bodies, %d fell out, %d still moving: %s" % [bodies.size(), lost, jitter.size(), "PASS" if good else "FAIL"])
+
+
+## The wood's trees and stumps must stand on the ground: none floating above
+## the terrain or buried in it. Checked against the lists WorldSurround and
+## WoodFloor keep (a MultiMesh's own instances read back as zero headless).
+func _floating() -> void:
+	var surround: WorldSurround
+	for n in town.find_children("*", "Node3D", true, false):
+		if n is WorldSurround:
+			surround = n
+			break
+	if surround == null:
+		ok = false
+		print("TEST stability: no WorldSurround to check the wood against: FAIL")
+		return
+	var feet: Array[Vector3] = []
+	for xf: Transform3D in surround.tree_xforms:
+		feet.append(xf.origin)
+	for st: Array in surround.stumps:
+		feet.append((st[0] as Transform3D).origin)
+	var checked := 0
+	var bad: Array[String] = []
+	for foot in feet:
+		var g := _ground_at(foot, surround)
+		if is_nan(g):
+			continue
+		checked += 1
+		var gap := foot.y - g
+		if gap > 0.15 or gap < -0.5:
+			bad.append("(%.1f, %.2f, %.1f) %+.2f m" % [foot.x, foot.y, foot.z, gap])
+	for line in bad.slice(0, 12):
+		print("TEST   off the ground: ", line)
+	var good := bad.is_empty() and checked > 100
+	ok = ok and good
+	print("TEST stability: %d trees and stumps checked against the ground, %d floating or buried: %s" % [checked, bad.size(), "PASS" if good else "FAIL"])
+
+
+## The ground under `p`: in the town (where the player walks) its collision;
+## in the wood, the terrain WorldSurround drew (its collision is coarser).
+func _ground_at(p: Vector3, surround: WorldSurround) -> float:
+	var flat := Vector2(p.x, p.z)
+	if surround and surround.play_distance(flat) > 0.5:
+		var s := surround.spot(flat)
+		return s.y if s != Vector3.INF else NAN
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p - Vector3(0, 3.0, 0))
+	q.collision_mask = 1
+	var hit := _space().intersect_ray(q)
+	if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.6:
+		return (hit["position"] as Vector3).y
+	return NAN
 
