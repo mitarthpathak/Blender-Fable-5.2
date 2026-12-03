@@ -6,8 +6,10 @@ extends StabilityTest
 ## floors), the mill's halls and both floors of its wing, walks up against
 ## the walls in four directions (where the shoulder offset is most likely to
 ## poke through), and looks round in eight directions, level and down. Each
-## time the camera must see the player's head with nothing solid between,
-## and not sit inside anything. Prints TEST lines and quits.
+## time nothing solid may lie across the camera's way out from the head (to
+## the shoulder, then back along the arm), and the camera may not sit inside
+## anything. A post or a beam merely seen between head and camera is allowed.
+## Prints TEST lines and quits.
 
 const YAWS := 8
 const PITCHES := [0.0, -0.6]
@@ -95,15 +97,21 @@ func _cam_sweep(label: String, rects: Array, from_y: float, top: float, step: fl
 func _camera_problem() -> String:
 	var cam: Camera3D = player.get("camera")
 	var eye := cam.global_position
-	var head := player.global_position + Vector3(0, 1.5, 0)
-	var q := PhysicsRayQueryParameters3D.create(head, eye)
-	q.collision_mask = 1
-	q.exclude = [player.get_rid()]
-	var hit := _space().intersect_ray(q)
-	if not hit.is_empty():
-		var c := hit["collider"] as Node
-		return "behind %s (%.2f m past it)" % [c.get_parent().name if c and c.get_parent() else "?",
-			(hit["position"] as Vector3).distance_to(eye)]
+	var arm := cam.get_parent() as Node3D          # the spring arm: where it starts, over the shoulder
+	var head := (arm.get_parent() as Node3D).global_position
+	# the camera's way out from the head: to the shoulder, then back along the
+	# arm. Something thin seen between the head and the camera (a newel post,
+	# a beam) is only in the view; something across this path means the
+	# camera has gone through it.
+	for leg in [[head, arm.global_position], [arm.global_position, eye]]:
+		var q := PhysicsRayQueryParameters3D.create(leg[0], leg[1])
+		q.collision_mask = 1
+		q.exclude = [player.get_rid()]
+		var hit := _space().intersect_ray(q)
+		if not hit.is_empty():
+			var c := hit["collider"] as Node
+			return "behind %s (%.2f m past it)" % [c.get_parent().name if c and c.get_parent() else "?",
+				(hit["position"] as Vector3).distance_to(eye)]
 	var s := SphereShape3D.new()
 	s.radius = 0.06
 	var sq := PhysicsShapeQueryParameters3D.new()
