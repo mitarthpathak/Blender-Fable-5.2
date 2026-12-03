@@ -221,6 +221,19 @@ between its columns. As a result:
 - some in the east hollow were sunk two metres;
 - the clumps had their uphill side cut off by the slope.
 
+## Ruin in the wood
+
+`game/scripts/world/wood_snags.gd` breaks up the rows of whole alders, out to
+110 m from the play area:
+
+- snags, trunks snapped off at 2 to 6 m with splintered tops and dead stubs;
+- dead trees leant over onto their neighbours;
+- trees blown over and lying along the ground, the root plate stood on end;
+- crows' nests in the forks of the trees nearest the walls.
+
+They are batched per 48 m square with the bark's wind turned off (the wind
+works from each node's origin, and would swing a batched trunk metres).
+
 ## The wood's fence
 
 `game/scripts/world/wire_fence.gd` runs an old stock fence round the edge of
