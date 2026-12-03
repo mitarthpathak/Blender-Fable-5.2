@@ -53,6 +53,30 @@ var _hud: Label
 var _prompt: Label
 
 
+## Under any self-test every engine and script error is counted from the
+## first frame, and the count is printed as a TEST line when the game quits.
+var _catcher: ErrorCatcher
+
+
+func _enter_tree() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.ends_with("selftest"):
+			_catcher = ErrorCatcher.new()
+			OS.add_logger(_catcher)
+			break
+
+
+func _exit_tree() -> void:
+	if _catcher == null:
+		return
+	var errs := _catcher.taken()
+	OS.remove_logger(_catcher)
+	_catcher = null
+	for e in errs.slice(0, 10):
+		print("TEST   error: ", e)
+	print("TEST no engine or script errors from start to quit (%d): %s" % [errs.size(), "PASS" if errs.is_empty() else "FAIL"])
+
+
 func _ready() -> void:
 	_setup_input()
 	var started := Time.get_ticks_msec()
