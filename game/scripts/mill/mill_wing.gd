@@ -46,6 +46,11 @@ const OPENED_WINDOWS := [22.5, 25.7]
 ## counter, is turned down so it does not compete.
 const DESK_TOP := Vector3(31.2, F + 0.76, 141.85)
 const KEY_TUBE := Vector2(31.2, 143.6)
+## The reception desk's top (x and z), its chair, and the patient log on it.
+const DESK_LO := Vector2(29.8, 141.5)
+const DESK_HI := Vector2(32.55, 142.2)
+const DESK_CHAIR := Vector3(31.2, F, 142.62)
+const LOG_BOOK := Vector3(31.15, F + 0.76, 141.84)
 const DIM_TUBE := Vector2(27.6, 141.2)
 const CREAM := Color(0.86, 0.85, 0.8)
 const WOOD_TOP := Color(0.62, 0.44, 0.28)
@@ -384,19 +389,203 @@ static func shelf_unit(f: MillKit, lo: Vector3, hi: Vector3, seed: int) -> void:
 
 # --- Rooms --------------------------------------------------------------------------------
 
+
+# --- The reception desk (MillWing._lobby) -----------------------------------------------------
+
+## A quad facing `out` (its winding is turned to suit), uvs projected from the world.
+static func _face(f: MillKit, key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, col: Color) -> void:
+	if (b - a).cross(c - a).dot(out) < 0.0:
+		f.wall_quad(key, d, c, b, a, col)
+	else:
+		f.wall_quad(key, a, b, c, d, col)
+
+
+## A slab from lo to hi with its top edges chamfered by `bevel`, so a light
+## moving past catches a thin bright line along them. `edge` tints the chamfer
+## and the sides: a laminate's lighter, worn edge band.
+static func bevel_slab(f: MillKit, key: String, lo: Vector3, hi: Vector3, bevel: float, col: Color, edge: Color) -> void:
+	var y1 := hi.y
+	var ym := hi.y - bevel
+	var i0 := Vector3(lo.x + bevel, y1, lo.z + bevel)
+	var i1 := Vector3(hi.x - bevel, y1, hi.z - bevel)
+	_face(f, key, Vector3(i0.x, y1, i1.z), Vector3(i1.x, y1, i1.z), Vector3(i1.x, y1, i0.z), Vector3(i0.x, y1, i0.z), Vector3.UP, col)
+	# chamfers: +z, -z, +x, -x
+	_face(f, key, Vector3(lo.x, ym, hi.z), Vector3(hi.x, ym, hi.z), Vector3(i1.x, y1, i1.z), Vector3(i0.x, y1, i1.z), Vector3(0, 1, 1), edge)
+	_face(f, key, Vector3(hi.x, ym, lo.z), Vector3(lo.x, ym, lo.z), Vector3(i0.x, y1, i0.z), Vector3(i1.x, y1, i0.z), Vector3(0, 1, -1), edge)
+	_face(f, key, Vector3(hi.x, ym, hi.z), Vector3(hi.x, ym, lo.z), Vector3(i1.x, y1, i0.z), Vector3(i1.x, y1, i1.z), Vector3(1, 1, 0), edge)
+	_face(f, key, Vector3(lo.x, ym, lo.z), Vector3(lo.x, ym, hi.z), Vector3(i0.x, y1, i1.z), Vector3(i0.x, y1, i0.z), Vector3(-1, 1, 0), edge)
+	# sides and the underside
+	_face(f, key, Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, ym, hi.z), Vector3(lo.x, ym, hi.z), Vector3.BACK, edge)
+	_face(f, key, Vector3(hi.x, lo.y, lo.z), Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, ym, lo.z), Vector3(hi.x, ym, lo.z), Vector3.FORWARD, edge)
+	_face(f, key, Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, ym, lo.z), Vector3(hi.x, ym, hi.z), Vector3.RIGHT, edge)
+	_face(f, key, Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, ym, hi.z), Vector3(lo.x, ym, lo.z), Vector3.LEFT, edge)
+	_face(f, key, Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z), Vector3.DOWN, col.darkened(0.3))
+
+
+## A desk: a 45 mm chamfered top on a drawer pedestal at its +x end and a panel
+## leg at its -x end, the drawers facing +z. `open` is how far the top drawer
+## stands out. Collision for the top, the pedestal and the open drawer.
+## Returns the open drawer's front-centre (for things that fell from it).
+static func desk(f: MillKit, lo: Vector2, hi: Vector2, top_y: float, open: float, top_key := "varnish", body_key := "plywood",
+		top_col := WOOD_TOP, body_col := Color(0.6, 0.46, 0.34)) -> Vector3:
+	var t := 0.045
+	bevel_slab(f, top_key, Vector3(lo.x, top_y - t, lo.y), Vector3(hi.x, top_y, hi.y), 0.009, top_col, top_col.lightened(0.18))
+	f.collider_box(Transform3D(Basis.IDENTITY, Vector3((lo.x + hi.x) * 0.5, top_y - t * 0.5, (lo.y + hi.y) * 0.5)), Vector3(hi.x - lo.x, t, hi.y - lo.y))
+	var base := top_y - 0.76
+	var under := top_y - t
+	# the panel leg and a modesty panel at the back
+	f.box(body_key, Vector3(lo.x + 0.01, base, lo.y + 0.03), Vector3(lo.x + 0.04, under, hi.y - 0.03), body_col, true)
+	f.box(body_key, Vector3(lo.x + 0.04, base + 0.18, lo.y + 0.03), Vector3(hi.x - 0.6, under, lo.y + 0.05), body_col.darkened(0.1))
+	# the pedestal: carcass, a kick plate, three drawer fronts with dark seams between
+	var p0 := Vector3(hi.x - 0.58, base, lo.y + 0.03)
+	var p1 := Vector3(hi.x - 0.03, under, hi.y - 0.04)
+	f.box(body_key, p0, p1, body_col, true)
+	f.box("dark", Vector3(p0.x + 0.02, base, p1.z - 0.03), Vector3(p1.x - 0.02, base + 0.07, p1.z + 0.002))
+	var fronts := [[base + 0.08, base + 0.33], [base + 0.34, base + 0.52], [base + 0.53, under - 0.01]]
+	var drawer_front := Vector3.ZERO
+	for i in 3:
+		var y0: float = fronts[i][0]
+		var y1: float = fronts[i][1]
+		var out := open if i == 2 else 0.0
+		var z := p1.z + out
+		f.box(body_key, Vector3(p0.x + 0.015, y0, z), Vector3(p1.x - 0.015, y1, z + 0.02), body_col.lightened(0.05))
+		# the seam: a dark reveal round each front
+		f.box("dark", Vector3(p0.x + 0.008, y0 - 0.006, z - 0.002), Vector3(p1.x - 0.008, y0, z + 0.012))
+		# a chrome pull, its two posts and the bar
+		var hy := (y0 + y1) * 0.5 if i < 2 else y1 - 0.06
+		var hx := (p0.x + p1.x) * 0.5
+		for sx: float in [-0.055, 0.055]:
+			f.rod("chrome", Vector3(hx + sx, hy, z + 0.02), Vector3(hx + sx, hy, z + 0.045), 0.005, 5)
+		f.rod("chrome", Vector3(hx - 0.07, hy, z + 0.045), Vector3(hx + 0.07, hy, z + 0.045), 0.0065, 6)
+		if out > 0.0:
+			# the drawer box drawn out of the carcass: sides, a bottom, a dark inside
+			for sx: float in [p0.x + 0.03, p1.x - 0.045]:
+				f.box(body_key, Vector3(sx, y0 + 0.03, p1.z - 0.02), Vector3(sx + 0.015, y1 - 0.025, z), body_col.darkened(0.15))
+			f.box(body_key, Vector3(p0.x + 0.03, y0 + 0.02, p1.z - 0.02), Vector3(p1.x - 0.03, y0 + 0.035, z), body_col.darkened(0.25))
+			f.box("dark", Vector3(p0.x + 0.045, y0 + 0.035, p1.z - 0.022), Vector3(p1.x - 0.045, y1 - 0.03, p1.z - 0.018))
+			f.collider_box(Transform3D(Basis.IDENTITY, Vector3(hx, (y0 + y1) * 0.5, p1.z + out * 0.5)), Vector3(p1.x - p0.x, y1 - y0, out))
+			drawer_front = Vector3(hx, y0, z + 0.02)
+	return drawer_front
+
+
+## A 1990s desk phone at `at` on a top, facing `yaw` (its keypad to +z): a
+## sloped base with a keypad, the handset in its cradle, the coiled cord to it,
+## and the line cord from its back to `socket`, over the desk's back edge at `edge_z`.
+static func desk_phone(f: MillKit, at: Vector3, yaw: float, socket: Vector3, edge_z: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var body := Color(0.78, 0.75, 0.66)          # office beige gone a little yellow
+	var dark := Color(0.2, 0.2, 0.2)
+	f.obox("phone_plastic", Transform3D(b, at + b * Vector3(0, 0.025, 0)), Vector3(0.19, 0.05, 0.22), body)
+	f.obox("phone_plastic", Transform3D(b * Basis(Vector3.RIGHT, -0.32), at + b * Vector3(0, 0.06, 0.03)), Vector3(0.18, 0.012, 0.15), body)
+	f.obox("phone_plastic", Transform3D(b, at + b * Vector3(0, 0.068, -0.075)), Vector3(0.19, 0.035, 0.07), body.darkened(0.06))
+	for r in 4:
+		for c in 3:
+			var kp := Vector3(-0.035 + c * 0.035, 0.0, 0.085 - r * 0.026)
+			var lift := 0.052 + (0.085 - kp.z) * 0.33 + 0.009
+			f.obox("phone_plastic", Transform3D(b * Basis(Vector3.RIGHT, -0.32), at + b * Vector3(kp.x, lift, kp.z)), Vector3(0.024, 0.008, 0.017), Color(0.9, 0.89, 0.84))
+	# the handset across the cradle: grip, earpiece and mouthpiece
+	var hs := at + b * Vector3(0, 0.1, -0.075)
+	f.obox("phone_plastic", Transform3D(b, hs), Vector3(0.2, 0.026, 0.045), dark)
+	for sx: float in [-0.085, 0.085]:
+		f.cylinder("phone_plastic", hs + b * Vector3(sx, -0.012, 0), Vector3(0, -0.02, 0), 0.03, 10, dark)
+	# the coiled cord from the handset's end, sagging to the base's side
+	var c0 := hs + b * Vector3(-0.1, -0.01, 0)
+	var c1 := at + b * Vector3(-0.1, 0.02, 0.06)
+	var turns := 22
+	var prev := c0
+	for i in range(1, turns * 4 + 1):
+		var u := float(i) / (turns * 4)
+		var mid := c0.lerp(c1, u) + b * Vector3(-0.07 * sin(u * PI), -0.075 * sin(u * PI), 0)
+		var ang := u * turns * TAU
+		var p := mid + b * Vector3(0, cos(ang) * 0.007, sin(ang) * 0.007)
+		f.rod("phone_plastic", prev, p, 0.0028, 4, dark)
+		prev = p
+	# the line cord: from the back, over the desk's back edge, down to the socket
+	var back := at + b * Vector3(0.05, 0.012, -0.11)
+	var over := Vector3(back.x + 0.04, at.y + 0.006, edge_z + 0.02)
+	var drop := Vector3(over.x, at.y - 0.05, edge_z - 0.015)
+	var pts := [back, back.lerp(over, 0.5) + Vector3(0.02, -0.004, 0), over, drop,
+		Vector3(socket.x, (drop.y + socket.y) * 0.5, edge_z - 0.02), socket + Vector3(0, 0, 0.02)]
+	for i in pts.size() - 1:
+		f.rod("phone_plastic", pts[i], pts[i + 1], 0.0032, 4, Color(0.72, 0.7, 0.64))
+	# the wall socket it plugs into
+	f.box("phone_plastic", socket + Vector3(-0.04, -0.04, -0.012), socket + Vector3(0.04, 0.04, 0.0), Color(0.86, 0.84, 0.78))
+	f.box("phone_plastic", socket + Vector3(-0.012, -0.008, 0.0), socket + Vector3(0.012, 0.008, 0.022), Color(0.7, 0.68, 0.62))
+
+
+## An open register at `at` on a top, its pages to be read from +z turned by
+## `yaw`: cloth boards, two page blocks rising to the gutter, ruled pages with
+## writing (drawn by MillKit.log_pages_texture), and a ribbon.
+static func register(f: MillKit, at: Vector3, yaw: float, cover := Color(0.18, 0.26, 0.2)) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var w := 0.25                 # one page's width
+	var d := 0.33                 # the page's height, across the top
+	f.obox("fabric", Transform3D(b, at + b * Vector3(0, 0.004, 0)), Vector3(w * 2.0 + 0.03, 0.008, d + 0.02), cover)
+	for side: float in [-1.0, 1.0]:
+		# a page block, thicker towards the gutter
+		f.obox("plaster", Transform3D(b, at + b * Vector3(side * w * 0.5, 0.012, 0)), Vector3(w - 0.01, 0.01, d - 0.01), Color(0.86, 0.83, 0.74))
+		# the top page: a curve from the fore-edge up over the block and down into the gutter
+		var n := 8
+		for i in n:
+			var u0 := float(i) / n
+			var u1 := float(i + 1) / n
+			var x0 := side * (w - u0 * w)
+			var x1 := side * (w - u1 * w)
+			var y0 := 0.018 + 0.012 * sin(u0 * PI * 0.8) - 0.012 * pow(u0, 6.0)
+			var y1 := 0.018 + 0.012 * sin(u1 * PI * 0.8) - 0.012 * pow(u1, 6.0)
+			var ua := 0.5 + side * (0.5 - 0.5 * u0)    # left page: u 0..0.5, right: 1..0.5
+			var ub := 0.5 + side * (0.5 - 0.5 * u1)
+			var a := at + b * Vector3(x0, y0, -d * 0.5)
+			var bb := at + b * Vector3(x1, y1, -d * 0.5)
+			var c := at + b * Vector3(x1, y1, d * 0.5)
+			var dd := at + b * Vector3(x0, y0, d * 0.5)
+			if side < 0.0:
+				f.quad("log_pages", dd, c, bb, a, Vector2(ua, 1), Vector2(ub, 1), Vector2(ub, 0), Vector2(ua, 0))
+			else:
+				f.quad("log_pages", a, bb, c, dd, Vector2(ua, 0), Vector2(ub, 0), Vector2(ub, 1), Vector2(ua, 1))
+	# a ribbon marker out of the gutter, over the near edge
+	f.obox("fabric", Transform3D(b * Basis(Vector3.UP, 0.12), at + b * Vector3(0.012, 0.011, d * 0.5 + 0.02)), Vector3(0.008, 0.002, 0.07), Color(0.55, 0.12, 0.1))
+
+
+## A ballpoint pen lying at `at`, pointing `yaw`.
+static func pen(f: MillKit, at: Vector3, yaw: float) -> void:
+	var dir := Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.14)
+	var p := at + Vector3(0, 0.0045, 0) - dir * 0.5
+	f.cylinder("plastic", p, dir * 0.8, 0.0045, 6, Color(0.12, 0.16, 0.42))
+	f.cylinder("chrome", p + dir * 0.8, dir * 0.2, 0.0035, 6, Color(0.8, 0.8, 0.8), true, 0.001)
+	f.rod("chrome", p + dir * 0.05 + Vector3(0, 0.005, 0), p + dir * 0.3 + Vector3(0, 0.005, 0), 0.0012, 3)
+
+
+## The reception desk behind the counter, set up as it was left: the patient
+## log open in front of the chair, a pen on it, the phone at the right hand
+## (its cord run behind the desk to a socket on the counter's back), the
+## monitor and keyboard to the left, the top drawer left open.
+static func reception_desk(f: MillKit) -> Vector3:
+	var top := F + 0.76
+	var front := desk(f, DESK_LO, DESK_HI, top, 0.19)
+	register(f, LOG_BOOK, 0.08)
+	pen(f, LOG_BOOK + Vector3(0.17, 0.028, 0.03), 2.2)
+	desk_phone(f, Vector3(32.12, top, 141.78), -0.75, Vector3(32.3, F + 0.32, 141.45), DESK_LO.y)
+	# the monitor, turned to the chair, and its keyboard
+	var mb := Basis(Vector3.UP, PI - 0.4)
+	var mc := Vector3(30.25, top, 141.82)
+	f.obox("painted", Transform3D(mb, mc + mb * Vector3(0, 0.03, 0)), Vector3(0.3, 0.06, 0.28), Color(0.7, 0.67, 0.58))
+	f.obox("painted", Transform3D(mb, mc + mb * Vector3(0, 0.24, 0.02)), Vector3(0.38, 0.34, 0.36), Color(0.74, 0.7, 0.6))
+	f.obox("dark", Transform3D(mb, mc + mb * Vector3(0, 0.25, -0.162)), Vector3(0.3, 0.24, 0.01))
+	var kb := Basis(Vector3.UP, 0.35) * Basis(Vector3.RIGHT, -0.06)
+	f.obox("plastic", Transform3D(kb, Vector3(30.55, top + 0.014, 142.02)), Vector3(0.44, 0.025, 0.16), Color(0.8, 0.78, 0.7))
+	return front
+
 static func _lobby(f: MillKit) -> void:
 	# reception: a counter with a return, a lower desk behind it, its things left as they were
 	f.box("plywood", Vector3(29.6, F, 141.0), Vector3(33.0, F + 1.02, 141.45), Color(0.6, 0.46, 0.34), true)
 	f.box("varnish", Vector3(29.5, F + 1.02, 140.92), Vector3(33.1, F + 1.08, 141.55), WOOD_TOP)
 	f.box("plywood", Vector3(32.55, F, 141.45), Vector3(33.0, F + 1.02, 143.6), Color(0.6, 0.46, 0.34), true)
 	f.box("varnish", Vector3(32.48, F + 1.02, 141.45), Vector3(33.08, F + 1.08, 143.68), WOOD_TOP)
-	f.box("varnish", Vector3(29.8, F + 0.72, 141.45), Vector3(32.55, F + 0.76, 142.2), WOOD_TOP, true)
-	f.obox("painted", Transform3D(Basis(Vector3.UP, 0.25), Vector3(31.0, F + 0.96, 141.85)), Vector3(0.4, 0.38, 0.4), Color(0.74, 0.7, 0.6))
-	f.obox("dark", Transform3D(Basis(Vector3.UP, 0.25), Vector3(30.96, F + 0.98, 141.64)), Vector3(0.3, 0.24, 0.01))
-	f.box("plastic", Vector3(30.1, F + 0.76, 141.6), Vector3(30.35, F + 0.84, 141.82), Color(0.8, 0.8, 0.8))
+	reception_desk(f)
 	for i in 5:
 		f.obox("plaster", Transform3D(Basis(Vector3.UP, 0.2 * i - 0.4), Vector3(29.9 + i * 0.3, F + 1.085 + i * 0.002, 141.2)), Vector3(0.21, 0.004, 0.29), Color(0.9, 0.88, 0.82))
-	chair(f, Vector3(31.4, F, 142.7), PI + 0.4)
+	chair(f, DESK_CHAIR, PI + 0.22)      # pulled in to the desk, turned a little to the phone
 	cabinet(f, Vector3(32.1, F, 145.5), Vector3(33.0, F + 1.3, 146.18), 0, Color(0.5, 0.52, 0.5))
 	# the waiting rows, facing the counter; one chair knocked over
 	for row: float in [22.2, 23.8, 25.4]:

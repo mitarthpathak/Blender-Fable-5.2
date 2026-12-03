@@ -145,6 +145,13 @@ static func material(key: String) -> Material:
 				m.albedo_color = Color(0.78, 0.72, 0.64)
 				m.roughness = 0.9
 				m.uv1_scale = Vector3(2.0, 2.0, 2.0)
+			"log_pages":               # the reception desk's open patient log (MillWing.register)
+				m.albedo_texture = log_pages_texture()
+				m.roughness = 0.92
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			"phone_plastic":           # the desk phone's moulded ABS: smooth, a soft sheen
+				m.roughness = 0.38
+				m.metallic_specular = 0.5
 			"shadow":                  # the watcher: something that drinks the light
 				m.albedo_color = Color(0.012, 0.011, 0.012)
 				m.roughness = 0.95
@@ -154,6 +161,68 @@ static func material(key: String) -> Material:
 		mat = m
 	_materials[key] = mat
 	return mat
+
+
+## The open patient log's two pages, drawn here rather than kept as an image
+## file: ruled rows under red column rules, blue-ink writing in every cell of
+## the left page and the first rows of the right, a gutter shadow down the
+## middle and a cup ring. u 0..0.5 is the left page, v 0 the top edge.
+static func log_pages_texture() -> ImageTexture:
+	var w := 1024
+	var h := 704
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1995
+	for x in w:
+		var g := absf(x - w * 0.5) / (w * 0.5)
+		var shade := 0.16 * pow(maxf(0.0, 1.0 - g * 9.0), 1.5) + 0.05 * maxf(0.0, g - 0.9) * 10.0
+		img.fill_rect(Rect2i(x, 0, 1, h), Color(0.925, 0.894, 0.808).darkened(shade))
+	var cols := [0.0, 0.17, 0.52, 0.74, 1.0]
+	for page in 2:
+		var x0 := 40 + page * (w / 2)
+		var x1 := x0 + w / 2 - 80
+		# the title and the column heads: short red strokes where the print is
+		img.fill_rect(Rect2i(x0, 26, 200 if page == 0 else 60, 7), Color(0.32, 0.2, 0.2))
+		img.fill_rect(Rect2i(x0, 62, x1 - x0, 2), Color(0.67, 0.24, 0.24))
+		for i in cols.size():
+			var cx := x0 + int(cols[i] * (x1 - x0))
+			img.fill_rect(Rect2i(cx, 62, 2 if i in [0, 4] else 1, h - 92), Color(0.75, 0.35, 0.35))
+			if i < 4:
+				img.fill_rect(Rect2i(cx + 5, 47, 40, 5), Color(0.6, 0.2, 0.2))
+		var filled := 23 if page == 0 else 9
+		var r := 0
+		for y in range(90, h - 30, 26):
+			img.fill_rect(Rect2i(x0, y, x1 - x0, 1), Color(0.59, 0.67, 0.78))
+			if r < filled:
+				for i in 4:
+					var a := x0 + int(cols[i] * (x1 - x0)) + 6
+					var b := x0 + int(cols[i + 1] * (x1 - x0)) - 6
+					_scrawl(img, rng, a, a + int((b - a) * rng.randf_range(0.4, 0.95)), y - 8)
+			r += 1
+	# a ring left by a cup on the right page
+	for k in 720:
+		var t := k / 720.0 * TAU
+		for rr in range(60, 65):
+			img.set_pixel(765 + int(cos(t) * rr), 482 + int(sin(t) * rr), Color(0.67, 0.55, 0.39))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## One run of blue-ink handwriting from x a to b along the line at y.
+static func _scrawl(img: Image, rng: RandomNumberGenerator, a: int, b: int, y: int) -> void:
+	var px := float(a)
+	var t := 0
+	var ink := Color(0.14, 0.18, 0.43)
+	while px < b:
+		t += 1
+		var step := rng.randf_range(2.0, 5.0)
+		if rng.randf() < 0.06:
+			px += rng.randf_range(4.0, 9.0)        # a gap between words
+			continue
+		var py := y + sin(t * 1.7 + rng.randf()) * rng.randf_range(2.0, 6.0)
+		for k in int(step):
+			img.fill_rect(Rect2i(int(px) + k, int(py), 2, 2), ink)
+		px += step
 
 
 # --- Primitives ------------------------------------------------------------------

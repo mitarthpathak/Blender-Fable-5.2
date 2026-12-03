@@ -36,6 +36,10 @@ const ROOMS := [
 	["staff", U, Vector2(26.8, 32.8), Vector2(149.0, 156.5), 14, 18],
 ]
 
+## Tops left as they were set (x, z, width, depth): the reception desk, whose
+## things are placed by MillWing.reception_desk.
+const KEEP_CLEAR := [Rect2(29.7, 141.4, 2.95, 0.9)]
+
 static var _tm: TriangleMesh
 
 
@@ -68,7 +72,7 @@ static func build(mi: Node3D, root: Node3D) -> Dictionary:
 				break
 			var x := rng.randf_range(xr.x, xr.y)
 			var z := rng.randf_range(zr.x, zr.y)
-			var t := _top(x, z, y) if top_n < int(r[5]) else Vector3.INF
+			var t := _top(x, z, y) if top_n < int(r[5]) and not _kept_clear(x, z) else Vector3.INF
 			if t != Vector3.INF:
 				_on_top(room, k, t, rng)
 				top_n += 1
@@ -85,6 +89,13 @@ static func build(mi: Node3D, root: Node3D) -> Dictionary:
 	stats["ms"] = Time.get_ticks_msec() - t0
 	print("mill room clutter: ", stats)
 	return stats
+
+
+static func _kept_clear(x: float, z: float) -> bool:
+	for r: Rect2 in KEEP_CLEAR:
+		if r.has_point(Vector2(x, z)):
+			return true
+	return false
 
 
 ## A level top between knee and chest height over the floor at y: a desk,

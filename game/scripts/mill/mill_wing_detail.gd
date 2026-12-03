@@ -259,7 +259,8 @@ static func _bin(f: MillKit, at: Vector3, tipped: bool) -> void:
 
 static func _lobby(f: MillKit, rng: RandomNumberGenerator) -> void:
 	_papers(f, rng, Vector3(28.0, F, 140.4), 1.4, 9)
-	_papers(f, rng, Vector3(31.2, F, 142.6), 0.5, 4)
+	# sheets that slid out of the open drawer, in a heap below it (MillWing.reception_desk)
+	_papers(f, rng, Vector3(32.2, F, 142.5), 0.13, 4)
 	_bin(f, Vector3(29.2, F, 140.6), true)
 	_bin(f, Vector3(32.2, F, 143.2), false)
 	# a water cooler by the east wall, its bottle half empty
@@ -484,8 +485,9 @@ static func _decals(root: Node3D, rng: RandomNumberGenerator) -> void:
 	for fp: Array in [[Vector3(22.5, F, 151.9), Vector3(1, 0, 0)], [Vector3(26.2, F, 152.0), Vector3(1, 0, 0)],
 			[Vector3(29.9, F, 151.8), Vector3(1, 0, 0)], [Vector3(34.1, F, 153.8), Vector3(0, 0, 1)],
 			[Vector3(34.3, U, 147.5), Vector3(-1, 0, 0)], [Vector3(30.6, U, 147.4), Vector3(-1, 0, 0)],
-			[Vector3(27.6, F, 144.0), Vector3(0, 0, -1)]]:
-		_decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.85), fp[1] as Vector3)   # the trail walks up the image
+			# in from the hall to the reception desk, ending at the chair
+			[Vector3(28.2, F, 144.75), Vector3(1, 0, -0.55)], [Vector3(29.95, F, 143.55), Vector3(1, 0, -0.55)]]:
+		_decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.85), (fp[1] as Vector3).normalized())   # the trail walks up the image
 	# a calendar on the office wall
 	_decal(root, MILL_TEX + "calendar_1995.png", Vector3(33.2, U + 1.6, 144.6), Vector3(-1, 0, 0), 0.42, 0.6, 0.1)
 	# a puddle under the lobby's leaking window
