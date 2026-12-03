@@ -61,6 +61,7 @@ static func build(mi: MillInterior) -> void:
 	MillDetail.build(mi, room_a, deep)  # the old rooms filled in: pipes, panels, debris, carts, stains
 	MillHallDetail.build(mi, room_a, deep)   # the small things the last shift left (mill_hall_detail.gd)
 	print("mill pigeons: ", MillPigeons.build(deep))   # roosting on the beams, their mess below (mill_pigeons.gd)
+	print("mill drips: ", MillDrips.build(deep))       # water falling from the leaks, rings in the puddles (mill_drips.gd)
 	print("mill interior built in %d ms" % (Time.get_ticks_msec() - t0))
 
 
