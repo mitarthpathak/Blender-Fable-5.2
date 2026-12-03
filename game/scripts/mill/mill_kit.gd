@@ -46,6 +46,13 @@ const SETS := {
 	"chrome": ["chrome_diff.png", "chrome_nor.png", "chrome_orm.png", 0.6, Color(0.9, 0.9, 0.9)],
 	"linen": ["gen/woven_cloth.png", "@bump", "", 0.8, Color(1.0, 0.98, 0.94), 0.95],
 	"cardboard": ["gen/cardboard_boxes_atlas.png", "@bump", "", 0.9, Color(1.0, 1.0, 1.0), 0.9],
+	# only the reception office and the ward (MillWing): the same paints and
+	# woods as the wing round them, tuned so each surface answers light in its
+	# own way. The 7th value scales the relief.
+	"room_cream": ["gen/wall_plaster_cream.png", "@bump", "", 2.5, Color(1.0, 1.0, 1.0), 0.98, 0.8],    # flat emulsion: no sheen
+	"room_teal": ["gen/wall_paint_teal.png", "@bump", "", 2.5, Color(1.0, 1.0, 1.0), 0.9, 0.8],        # the dado, matte too
+	"laminate": ["gen/wood_varnished.png", "@bump", "", 1.6, Color(1.0, 1.0, 1.0), 0.5, 0.18],         # a satin desk top: smooth, a soft sheen
+	"room_metal": ["metal_neutral_diff.jpg", "rusty_painted_metal_nor_gl_1k.jpg", "", 1.4, Color(0.8, 0.8, 0.76), 0.34, 0.45],  # stove enamel on steel
 }
 
 static var _materials := {}       # key -> Material, shared by every kit
@@ -80,6 +87,15 @@ static func material(key: String) -> Material:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if s.size() > 5:
 			m.roughness = s[5]
+		if s.size() > 6:
+			m.normal_scale = s[6]
+		match key:
+			"room_cream", "room_teal":
+				m.metallic_specular = 0.3
+			"laminate":
+				m.metallic_specular = 0.55
+			"room_metal":
+				m.metallic_specular = 0.6
 		mat = m
 	else:
 		var m := StandardMaterial3D.new()
@@ -159,6 +175,20 @@ static func material(key: String) -> Material:
 				m.roughness = 0.9
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m.uv1_scale = Vector3(3.0, 3.0, 3.0)
+			"paper":                   # loose sheets in the office: dead matte, a little light through them
+				m.roughness = 0.97
+				m.metallic_specular = 0.25
+				m.backlight_enabled = true
+				m.backlight = Color(0.25, 0.24, 0.22)
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			"bare_steel":              # where hands have worn the paint off a rail: dull grey steel
+				m.albedo_color = Color(0.56, 0.56, 0.55)
+				m.metallic = 0.85
+				m.roughness = 0.42
+			"worn_brass":              # a pull whose chrome has rubbed through to the brass under it
+				m.albedo_color = Color(0.7, 0.55, 0.3)
+				m.metallic = 1.0
+				m.roughness = 0.3
 			"enamel":                  # enamelled steel: a nurse's tray, glossy white over dark rims
 				m.roughness = 0.22
 				m.metallic_specular = 0.6

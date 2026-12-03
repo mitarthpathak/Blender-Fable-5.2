@@ -37,9 +37,11 @@ const ROOMS := [
 ]
 
 ## Tops left as they were set (x, z, width, depth): the reception desk, whose
-## things are placed by MillWing.reception_desk, and the ward bed nearest the
-## door with its locker (MillWing.dressed_bed).
-const KEEP_CLEAR := [Rect2(29.7, 141.4, 2.95, 0.9), Rect2(27.1, 154.5, 1.6, 2.2)]
+## things are placed by MillWing.reception_desk, the ward bed nearest the
+## door with its locker (MillWing.dressed_bed), and the other three beds,
+## whose cloth is not a shelf (their lockers still take a glass and pills).
+const KEEP_CLEAR := [Rect2(29.7, 141.4, 2.95, 0.9), Rect2(27.1, 154.5, 1.6, 2.2),
+	Rect2(24.9, 154.5, 1.0, 2.2), Rect2(29.3, 154.5, 1.0, 2.2), Rect2(31.5, 154.5, 1.0, 2.2)]
 
 static var _tm: TriangleMesh
 

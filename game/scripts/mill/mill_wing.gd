@@ -106,9 +106,25 @@ static func build(mi: MillInterior, parent: Node3D) -> void:
 
 ## A wall painted like the infirmary's: teal to dado height, cream above.
 static func wall2(k: MillKit, along_x: bool, a0: float, a1: float, t0: float, t1: float, y0: float, y1: float,
-		holes: Array = []) -> void:
-	MillBuild.wall(k, along_x, a0, a1, t0, t1, y0, y0 + DADO, holes, "wall_teal", Color.WHITE, 0.25)
-	MillBuild.wall(k, along_x, a0, a1, t0, t1, y0 + DADO, y1, holes, "wall_cream", Color.WHITE, 0.0)
+		holes: Array = [], matte := false) -> void:
+	MillBuild.wall(k, along_x, a0, a1, t0, t1, y0, y0 + DADO, holes, "room_teal" if matte else "wall_teal", Color.WHITE, 0.25)
+	MillBuild.wall(k, along_x, a0, a1, t0, t1, y0 + DADO, y1, holes, "room_cream" if matte else "wall_cream", Color.WHITE, 0.0)
+
+
+## A wall with one face in the reception office or the ward: built as two
+## leaves, the one facing the room (its t0 face when `room_at_t0`, else its t1
+## face) in the rooms' flat paint, the other in the wing's own, so the corridor
+## or stairwell beyond keeps its look. Only the holes that fall within a0..a1
+## are cut.
+static func room_wall(k: MillKit, along_x: bool, a0: float, a1: float, t0: float, t1: float, y0: float, y1: float,
+		holes: Array, room_at_t0: bool) -> void:
+	var cut: Array = []
+	for h: Rect2 in holes:
+		if h.position.x >= a0 and h.end.x <= a1:
+			cut.append(h)
+	var tm := (t0 + t1) * 0.5
+	wall2(k, along_x, a0, a1, t0, tm, y0, y1, cut, room_at_t0)
+	wall2(k, along_x, a0, a1, tm, t1, y0, y1, cut, not room_at_t0)
 
 
 static func _window_holes(floor_y: float, south: bool) -> Array:
@@ -129,35 +145,44 @@ static func _shell(k: MillKit) -> void:
 		k.box("tile", Vector3(r.position.x, U - 0.03, r.position.y), Vector3(r.end.x, U, r.end.y), Color.WHITE, true, "-y")
 	k.box("ceiling", Vector3(X0, U_TOP, Z0), Vector3(X1, U_TOP + 0.25, Z1), Color.WHITE, false, "+y")
 	# outer walls: south (the facade side) and east, with their windows
-	for fl: Array in [[F, G_TOP], [U, U_TOP]]:
-		wall2(k, true, X0 - 0.3, X1 + 0.3, Z0 - 0.3, Z0, fl[0], fl[1], _window_holes(fl[0], true))
-		wall2(k, false, Z0, Z1, X1, X1 + 0.3, fl[0], fl[1], _window_holes(fl[0], false))
+	# the ground floor's south and east walls face the reception office (the lobby)
+	room_wall(k, true, X0 - 0.3, X1 + 0.3, Z0 - 0.3, Z0, F, G_TOP, _window_holes(F, true), false)
+	room_wall(k, false, Z0, 146.2, X1, X1 + 0.3, F, G_TOP, _window_holes(F, false), true)
+	wall2(k, false, 146.2, Z1, X1, X1 + 0.3, F, G_TOP)
+	wall2(k, true, X0 - 0.3, X1 + 0.3, Z0 - 0.3, Z0, U, U_TOP, _window_holes(U, true))
+	wall2(k, false, Z0, Z1, X1, X1 + 0.3, U, U_TOP, _window_holes(U, false))
 	for band: Array in [[G_TOP, U], [U_TOP, U_TOP + 0.25]]:
 		MillBuild.wall(k, true, X0 - 0.3, X1 + 0.3, Z0 - 0.3, Z0, band[0], band[1], [], "wall_cream", Color.WHITE, 0.0)
 		MillBuild.wall(k, false, Z0, Z1, X1, X1 + 0.3, band[0], band[1], [], "wall_cream", Color.WHITE, 0.0)
 	# west: a wall beside the receiving bay, then a lining over the spinning hall's
 	# brick with the door through it; north: a lining over the weaving shed's wall
-	wall2(k, false, Z0, 142.7, X0 - 0.3, X0, F, G_TOP)
+	room_wall(k, false, Z0, 142.7, X0 - 0.3, X0, F, G_TOP, [], false)
 	MillBuild.wall(k, false, Z0, 142.7, X0 - 0.3, X0, G_TOP, U, [], "wall_cream", Color.WHITE, 0.0)
 	wall2(k, false, Z0, 142.7, X0 - 0.3, X0, U, U_TOP)
 	var wb := MillGuide.WING_DOOR_B
-	wall2(k, false, 142.7, Z1, X0, X0 + 0.06, F, G_TOP, [wb])
+	wall2(k, false, 142.7, 146.2, X0, X0 + 0.06, F, G_TOP, [], true)
+	wall2(k, false, 146.2, Z1, X0, X0 + 0.06, F, G_TOP, [wb])
 	wall2(k, false, 142.7, Z1, X0, X0 + 0.06, U, U_TOP)
 	var wc := MillGuide.WING_DOOR_C
-	wall2(k, true, X0, X1, Z1 - 0.06, Z1, F, G_TOP, [wc])
+	# the north lining: its run along the ward in the ward's paint
+	wall2(k, true, X0, 24.2, Z1 - 0.06, Z1, F, G_TOP, [wc])
+	wall2(k, true, 24.2, 33.0, Z1 - 0.06, Z1, F, G_TOP, [], true)
+	wall2(k, true, 33.0, X1, Z1 - 0.06, Z1, F, G_TOP)
 	wall2(k, true, X0, X1, Z1 - 0.06, Z1, U, U_TOP)
 
 
 static func _walls(k: MillKit) -> void:
 	# ground floor
-	wall2(k, true, X0, X1, 146.2, 146.4, F, G_TOP, [Rect2(25.2, F, 4.2, 2.8), Rect2(33.5, F, 1.4, DOOR_H)])
+	room_wall(k, true, X0, X1, 146.2, 146.4, F, G_TOP, [Rect2(25.2, F, 4.2, 2.8), Rect2(33.5, F, 1.4, DOOR_H)], true)
 	wall2(k, false, 146.4, 150.6, 25.0, 25.2, F, G_TOP)
 	wall2(k, false, 146.4, 150.6, 29.4, 29.6, F, G_TOP)
 	wall2(k, true, X0, 25.2, 150.6, 150.8, F, G_TOP, [Rect2(22.0, F, 1.2, DOOR_H)])
 	wall2(k, true, 29.4, 33.0, 150.6, 150.8, F, G_TOP, [Rect2(31.0, F, 1.2, DOOR_H)])
-	wall2(k, false, 146.4, Z1, 33.0, 33.2, F, G_TOP, [Rect2(151.1, F, 1.6, DOOR_H)])
-	wall2(k, true, 24.2, 33.0, 153.0, 153.2, F, G_TOP, [Rect2(27.0, F, 1.4, DOOR_H)])
-	wall2(k, false, 153.0, Z1, 24.0, 24.2, F, G_TOP)
+	wall2(k, false, 146.4, 153.2, 33.0, 33.2, F, G_TOP, [Rect2(151.1, F, 1.6, DOOR_H)])
+	# the ward's three inner walls
+	room_wall(k, false, 153.2, Z1, 33.0, 33.2, F, G_TOP, [], true)
+	room_wall(k, true, 24.2, 33.0, 153.0, 153.2, F, G_TOP, [Rect2(27.0, F, 1.4, DOOR_H)], false)
+	room_wall(k, false, 153.0, Z1, 24.0, 24.2, F, G_TOP, [], false)
 	# the stairwell: a wall along the flight, so nobody walks in under it
 	wall2(k, false, 146.4, STAIR.end.y, STAIR.position.x - 0.2, STAIR.position.x, F, G_TOP)
 	# upper floor
@@ -314,21 +339,32 @@ static func plant(f: MillKit, at: Vector3, seed: int) -> void:
 
 
 ## A hospital bed, its head against the wall at `head` (facing +z turned by yaw).
-static func bed(f: MillKit, head: Vector3, yaw: float, made: bool, bedding := true) -> void:
+## `paint` "" gives the wing's chrome frame; a key (the ward's "room_metal")
+## gives a frame in stove-enamelled steel, rubbed back to bare metal where
+## hands take hold: the middle of the foot rail, where the bed is pushed and a
+## nurse leans, and the corners of the head rail, where it is pulled out.
+static func bed(f: MillKit, head: Vector3, yaw: float, made: bool, bedding := true, paint := "") -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var c := head + b * Vector3(0, 0, 1.0)
-	f.obox("painted", Transform3D(b, c + b * Vector3(0, 0.42, 0)), Vector3(0.9, 0.06, 2.0), CREAM, true)
+	var tube := "chrome" if paint == "" else paint
+	f.obox("painted" if paint == "" else paint, Transform3D(b, c + b * Vector3(0, 0.42, 0)), Vector3(0.9, 0.06, 2.0), CREAM, true)
 	for sx: float in [-0.42, 0.42]:
 		for sz: float in [-0.95, 0.95]:
-			f.rod("chrome", c + b * Vector3(sx, 0.08, sz), c + b * Vector3(sx, 0.42, sz), 0.018, 6)
+			f.rod(tube, c + b * Vector3(sx, 0.08, sz), c + b * Vector3(sx, 0.42, sz), 0.018, 6, CREAM if paint != "" else Color.WHITE)
 			f.cylinder("rubber", c + b * Vector3(sx, 0.0, sz) - Vector3(0, 0, 0), Vector3(0, 0.08, 0), 0.04, 8)
+	var tc := CREAM if paint != "" else Color.WHITE
 	for end: float in [-1.0, 1.0]:
 		var ez := end * 0.98
 		var eh := 1.0 if end < 0 else 0.75
-		f.rod("chrome", c + b * Vector3(-0.42, 0.42, ez), c + b * Vector3(-0.42, eh, ez), 0.02, 6)
-		f.rod("chrome", c + b * Vector3(0.42, 0.42, ez), c + b * Vector3(0.42, eh, ez), 0.02, 6)
-		f.rod("chrome", c + b * Vector3(-0.42, eh, ez), c + b * Vector3(0.42, eh, ez), 0.02, 6)
-		f.rod("chrome", c + b * Vector3(-0.42, eh - 0.25, ez), c + b * Vector3(0.42, eh - 0.25, ez), 0.012, 6)
+		f.rod(tube, c + b * Vector3(-0.42, 0.42, ez), c + b * Vector3(-0.42, eh, ez), 0.02, 6, tc)
+		f.rod(tube, c + b * Vector3(0.42, 0.42, ez), c + b * Vector3(0.42, eh, ez), 0.02, 6, tc)
+		f.rod(tube, c + b * Vector3(-0.42, eh, ez), c + b * Vector3(0.42, eh, ez), 0.02, 6, tc)
+		f.rod(tube, c + b * Vector3(-0.42, eh - 0.25, ez), c + b * Vector3(0.42, eh - 0.25, ez), 0.012, 6, tc)
+		if paint != "":
+			# the worn grips: a sleeve of bare steel a hair proud of the paint
+			var grips: Array = [[-0.2, 0.2]] if end > 0 else [[-0.42, -0.3], [0.3, 0.42]]
+			for g: Array in grips:
+				f.rod("bare_steel", c + b * Vector3(g[0], eh, ez), c + b * Vector3(g[1], eh, ez), 0.0212, 6)
 	if not bedding:
 		return
 	f.obox("linen", Transform3D(b, c + b * Vector3(0, 0.53, 0.02)), Vector3(0.84, 0.16, 1.9), Color(0.9, 0.88, 0.82) if made else Color(0.62, 0.6, 0.52))
@@ -341,7 +377,7 @@ static func bed(f: MillKit, head: Vector3, yaw: float, made: bool, bedding := tr
 ## A mattress on a bed frame: a ticking-covered block with piped, stitched
 ## edges, its top at `top` (local y), `size` across x and along z, centred
 ## at local `c` under basis `b`.
-static func mattress(f: MillKit, b: Basis, c: Vector3, size: Vector2, top: float, col: Color) -> void:
+static func mattress(f: MillKit, b: Basis, c: Vector3, size: Vector2, top: float, col: Color, stitched := true) -> void:
 	var h := 0.15
 	f.obox(MATTRESS_KEY, Transform3D(b, c + b * Vector3(0, top - h * 0.5, 0)), Vector3(size.x - 0.02, h - 0.02, size.y - 0.02), col)
 	f.obox(MATTRESS_KEY, Transform3D(b, c + b * Vector3(0, top - 0.005, 0)), Vector3(size.x - 0.04, 0.01, size.y - 0.04), col)
@@ -354,13 +390,14 @@ static func mattress(f: MillKit, b: Basis, c: Vector3, size: Vector2, top: float
 		for i in 4:
 			f.rod(MATTRESS_KEY, c + b * (corners[i] as Vector3), c + b * (corners[(i + 1) % 4] as Vector3), 0.0085, 5, pipe)
 	# a row of stitches just under the top piping on the long sides and the foot
+	# (only on a bed seen close: from across the ward the piping carries the edge)
 	var stitch := col.darkened(0.4)
-	for sx: float in [-1.0, 1.0]:
+	for sx: float in ([-1.0, 1.0] if stitched else []):
 		var n := int(size.y / 0.05)
 		for i in n:
 			var z := -size.y * 0.5 + (i + 0.5) * size.y / n
 			f.obox(MATTRESS_KEY, Transform3D(b, c + b * Vector3(sx * (size.x * 0.5 - 0.0085), top - 0.032, z)), Vector3(0.003, 0.004, 0.022), stitch)
-	var nf := int(size.x / 0.05)
+	var nf := int(size.x / 0.05) if stitched else 0
 	for i in nf:
 		var x := -size.x * 0.5 + (i + 0.5) * size.x / nf
 		f.obox(MATTRESS_KEY, Transform3D(b, c + b * Vector3(x, top - 0.032, size.y * 0.5 - 0.0085)), Vector3(0.022, 0.004, 0.003), stitch)
@@ -415,9 +452,9 @@ static func pillow(f: MillKit, b: Basis, c: Vector3, w: float, d: float, t: floa
 ## cloth at one foot corner (+x, or -x when negative), which then hangs lower in folds, so the bed's
 ## outline changes there. `half` is half the mattress's width.
 static func blanket(f: MillKit, b: Basis, c: Vector3, top: float, half: float, z0: float, z1: float,
-		hang: Vector2, corner: float, col: Color, seed := 0) -> void:
-	var nu := 36
-	var nv := 26
+		hang: Vector2, corner: float, col: Color, seed := 0, res := 1.0) -> void:
+	var nu := int(36 * res)
+	var nv := int(26 * res)
 	var rows := []
 	var r := 0.035                     # the radius it rounds the mattress edge with
 	for j in nv + 1:
@@ -563,17 +600,17 @@ static func _ring(f: MillKit, at: Vector3, dir: Vector3) -> void:
 ## down and slipping off at the foot corner on the aisle side, a chart
 ## clipped to the foot rail and an enamel tray on the locker.
 static func dressed_bed(f: MillKit, head: Vector3, yaw: float, corner: float, seed := 0,
-		blanket_col := Color(0.5, 0.62, 0.72), pillow_dent := 1.0, chart := true) -> void:
+		blanket_col := Color(0.5, 0.62, 0.72), pillow_dent := 1.0, chart := true, fine := true) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var c := head + b * Vector3(0, 0, 1.0)
 	var top := 0.6
-	mattress(f, b, c, Vector2(0.84, 1.9), top, Color(0.66, 0.68, 0.62))
+	mattress(f, b, c, Vector2(0.84, 1.9), top, Color(0.66, 0.68, 0.62), fine)
 	# the bottom sheet, tucked: a thin layer over the top and a lip down the sides
 	f.obox(PILLOW_KEY, Transform3D(b, c + b * Vector3(0, top + 0.004, 0.0)), Vector3(0.855, 0.008, 1.88), Color(0.9, 0.9, 0.86))
 	for sx: float in [-1.0, 1.0]:
 		f.obox(PILLOW_KEY, Transform3D(b, c + b * Vector3(sx * 0.427, top - 0.025, 0.0)), Vector3(0.004, 0.06, 1.86), Color(0.86, 0.86, 0.82))
 	pillow(f, b * Basis(Vector3.RIGHT, 0.16), c + b * Vector3(0.02 * (seed % 3), top + 0.01, -0.68), 0.64, 0.4, 0.2, Color(1.0, 1.0, 0.98), pillow_dent, seed)
-	blanket(f, b, c, top + 0.008, 0.42, -0.36, 0.93, Vector2(0.06, 0.06), corner, blanket_col, seed)
+	blanket(f, b, c, top + 0.008, 0.42, -0.36, 0.93, Vector2(0.06, 0.06), corner, blanket_col, seed, 1.0 if fine else 0.6)
 	if chart:
 		# a chart on a clipboard, hung on the foot rail where a nurse reads it
 		var cb := b * Basis(Vector3.RIGHT, -0.08)
@@ -587,6 +624,16 @@ static func dressed_bed(f: MillKit, head: Vector3, yaw: float, corner: float, se
 			Vector2(0.56, 0.62), Vector2(0.96, 0.62), Vector2(0.96, 0.08), Vector2(0.56, 0.08))
 		f.obox("chrome", Transform3D(cb, at + cb * Vector3(0, 0.145, 0.008)), Vector3(0.09, 0.03, 0.012), Color(0.75, 0.75, 0.72))
 		f.rod("chrome", at + cb * Vector3(0, 0.155, 0.0), c + b * Vector3(0.12, 0.75, 0.985), 0.003, 4)
+
+
+## A bed stripped for the laundry: the mattress, its piped edges bare, and the
+## pillow without a case thrown to the head.
+static func stripped_bed(f: MillKit, head: Vector3, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var c := head + b * Vector3(0, 0, 1.0)
+	mattress(f, b, c, Vector2(0.84, 1.9), 0.6, Color(0.6, 0.62, 0.55), false)
+	pillow(f, b * Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, 0.12), c + b * Vector3(-0.06, 0.61, -0.66), 0.62, 0.4, 0.19,
+		Color(0.8, 0.79, 0.72), 0.7, 4)
 
 
 ## An enamel instrument tray, `size` across, lying at `at` turned by `yaw`.
@@ -730,12 +777,10 @@ static func desk(f: MillKit, lo: Vector2, hi: Vector2, top_y: float, open: float
 		f.box(body_key, Vector3(p0.x + 0.015, y0, z), Vector3(p1.x - 0.015, y1, z + 0.02), body_col.lightened(0.05))
 		# the seam: a dark reveal round each front
 		f.box("dark", Vector3(p0.x + 0.008, y0 - 0.006, z - 0.002), Vector3(p1.x - 0.008, y0, z + 0.012))
-		# a chrome pull, its two posts and the bar
 		var hy := (y0 + y1) * 0.5 if i < 2 else y1 - 0.06
 		var hx := (p0.x + p1.x) * 0.5
-		for sx: float in [-0.055, 0.055]:
-			f.rod("chrome", Vector3(hx + sx, hy, z + 0.02), Vector3(hx + sx, hy, z + 0.045), 0.005, 5)
-		f.rod("chrome", Vector3(hx - 0.07, hy, z + 0.045), Vector3(hx + 0.07, hy, z + 0.045), 0.0065, 6)
+		# the top drawer is the one in daily use: its pull rubbed through, the front handled
+		pull(f, Vector3(hx, hy, z + 0.02), 1.0, out > 0.0, body_col.lightened(0.05), body_key)
 		if out > 0.0:
 			# the drawer box drawn out of the carcass: sides, a bottom, a dark inside
 			for sx: float in [p0.x + 0.03, p1.x - 0.045]:
@@ -745,6 +790,54 @@ static func desk(f: MillKit, lo: Vector2, hi: Vector2, top_y: float, open: float
 			f.collider_box(Transform3D(Basis.IDENTITY, Vector3(hx, (y0 + y1) * 0.5, p1.z + out * 0.5)), Vector3(p1.x - p0.x, y1 - y0, out))
 			drawer_front = Vector3(hx, y0, z + 0.02)
 	return drawer_front
+
+
+## A chrome bar pull on a front whose face is at `at` (the bar's centre),
+## facing +z (`facing` 1) or -z (-1): two posts and the bar. A `worn` pull is
+## one someone opens every day: the plating rubbed through to brass where the
+## fingers close, and the front round it greyed by hands (`front` is its colour).
+static func pull(f: MillKit, at: Vector3, facing: float, worn := false, front := Color.WHITE, key := "plywood") -> void:
+	var out := Vector3(0, 0, facing)
+	for sx: float in [-0.055, 0.055]:
+		f.rod("chrome", at + Vector3(sx, 0, 0), at + Vector3(sx, 0, 0) + out * 0.025, 0.005, 5)
+	f.rod("chrome", at + Vector3(-0.07, 0, 0) + out * 0.025, at + Vector3(0.07, 0, 0) + out * 0.025, 0.0065, 6)
+	if worn:
+		f.rod("worn_brass", at + Vector3(-0.032, 0, 0) + out * 0.025, at + Vector3(0.032, 0, 0) + out * 0.025, 0.0069, 6)
+		# the grey of fingers on the paint or veneer, under and either side of the bar
+		# two thin films proud of the front, the darker nearer the bar and in front
+		for film: Array in [[Vector2(0.055, 0.0), Vector2(-0.052, 0.022), 0.0012, 0.12], [Vector2(0.085, 0.0), Vector2(-0.04, -0.012), 0.002, 0.2]]:
+			var hw: float = (film[0] as Vector2).x
+			var ys: Vector2 = film[1]
+			var d: float = film[2]
+			var za := at.z + facing * (d - 0.0006)
+			var zb := at.z + facing * d
+			f.box(key, Vector3(at.x - hw, at.y + ys.x, minf(za, zb)), Vector3(at.x + hw, at.y + ys.y, maxf(za, zb)), front.darkened(film[3]))
+
+
+## A bank of drawer fronts on a carcass face at z `face` (facing +z or -z):
+## each front proud of the face with a dark seam under it and a pull. `rows`
+## holds [y0, y1] per front, bottom up; the pull of row `worn_row` is worn.
+static func drawer_fronts(f: MillKit, key: String, x0: float, x1: float, face: float, facing: float, rows: Array,
+		col: Color, worn_row := -1) -> void:
+	for i in rows.size():
+		var y0: float = rows[i][0]
+		var y1: float = rows[i][1]
+		var z0 := face
+		var z1 := face + facing * 0.02
+		f.box(key, Vector3(x0 + 0.015, y0, minf(z0, z1)), Vector3(x1 - 0.015, y1, maxf(z0, z1)), col.lightened(0.05))
+		f.box("dark", Vector3(x0 + 0.008, y0 - 0.006, minf(z0, z1) - 0.002), Vector3(x1 - 0.008, y0, maxf(z0, z1) + 0.002))
+		pull(f, Vector3((x0 + x1) * 0.5, y1 - minf(0.06, (y1 - y0) * 0.35), z1), facing, i == worn_row, col.lightened(0.05), key)
+
+
+## A bedside locker, its front facing -z: a drawer over a cupboard door, the
+## drawer pull worn when `worn`, a knob on the door.
+static func locker(f: MillKit, lo: Vector3, hi: Vector3, worn: bool, col := CREAM) -> void:
+	f.box("room_metal", lo, hi, col, true)
+	drawer_fronts(f, "room_metal", lo.x, hi.x, lo.z, -1.0, [[hi.y - 0.2, hi.y - 0.03]], col, 0 if worn else -1)
+	f.box("room_metal", Vector3(lo.x + 0.015, lo.y + 0.08, lo.z - 0.02), Vector3(hi.x - 0.015, hi.y - 0.22, lo.z), col.lightened(0.05))
+	f.box("dark", Vector3(lo.x + 0.008, hi.y - 0.226, lo.z - 0.022), Vector3(hi.x - 0.008, hi.y - 0.22, lo.z + 0.002))
+	f.box("dark", Vector3(lo.x + 0.01, lo.y, lo.z - 0.002), Vector3(hi.x - 0.01, lo.y + 0.075, lo.z + 0.03))
+	f.cylinder("chrome", Vector3(hi.x - 0.07, hi.y - 0.36, lo.z - 0.02), Vector3(0, 0, -0.025), 0.012, 8)
 
 
 ## A 1990s desk phone at `at` on a top, facing `yaw` (its keypad to +z): a
@@ -841,7 +934,7 @@ static func pen(f: MillKit, at: Vector3, yaw: float) -> void:
 ## monitor and keyboard to the left, the top drawer left open.
 static func reception_desk(f: MillKit) -> Vector3:
 	var top := F + 0.76
-	var front := desk(f, DESK_LO, DESK_HI, top, 0.19)
+	var front := desk(f, DESK_LO, DESK_HI, top, 0.19, "laminate")
 	register(f, LOG_BOOK, 0.08)
 	pen(f, LOG_BOOK + Vector3(0.17, 0.028, 0.03), 2.2)
 	desk_phone(f, Vector3(32.12, top, 141.78), -0.75, Vector3(32.3, F + 0.32, 141.45), DESK_LO.y)
@@ -858,14 +951,17 @@ static func reception_desk(f: MillKit) -> Vector3:
 static func _lobby(f: MillKit) -> void:
 	# reception: a counter with a return, a lower desk behind it, its things left as they were
 	f.box("plywood", Vector3(29.6, F, 141.0), Vector3(33.0, F + 1.02, 141.45), Color(0.6, 0.46, 0.34), true)
-	f.box("varnish", Vector3(29.5, F + 1.02, 140.92), Vector3(33.1, F + 1.08, 141.55), WOOD_TOP)
+	bevel_slab(f, "laminate", Vector3(29.5, F + 1.02, 140.92), Vector3(33.1, F + 1.08, 141.55), 0.008, WOOD_TOP, WOOD_TOP.lightened(0.18))
 	f.box("plywood", Vector3(32.55, F, 141.45), Vector3(33.0, F + 1.02, 143.6), Color(0.6, 0.46, 0.34), true)
-	f.box("varnish", Vector3(32.48, F + 1.02, 141.45), Vector3(33.08, F + 1.08, 143.68), WOOD_TOP)
+	bevel_slab(f, "laminate", Vector3(32.48, F + 1.02, 141.55), Vector3(33.08, F + 1.08, 143.68), 0.008, WOOD_TOP, WOOD_TOP.lightened(0.18))
 	reception_desk(f)
 	for i in 5:
-		f.obox("plaster", Transform3D(Basis(Vector3.UP, 0.2 * i - 0.4), Vector3(29.9 + i * 0.3, F + 1.085 + i * 0.002, 141.2)), Vector3(0.21, 0.004, 0.29), Color(0.9, 0.88, 0.82))
+		f.obox("paper", Transform3D(Basis(Vector3.UP, 0.2 * i - 0.4), Vector3(29.9 + i * 0.3, F + 1.083 + i * 0.002, 141.2)), Vector3(0.21, 0.004, 0.29), Color(0.9, 0.88, 0.82))
 	chair(f, DESK_CHAIR, PI + 0.22)      # pulled in to the desk, turned a little to the phone
-	cabinet(f, Vector3(32.1, F, 145.5), Vector3(33.0, F + 1.3, 146.18), 0, Color(0.5, 0.52, 0.5))
+	# a four-drawer filing cabinet in grey enamel, its top drawer the one in use
+	var fc := Color(0.46, 0.48, 0.46)
+	f.box("room_metal", Vector3(32.1, F, 145.52), Vector3(33.0, F + 1.3, 146.18), fc, true)
+	drawer_fronts(f, "room_metal", 32.1, 33.0, 145.52, -1.0, [[F + 0.06, F + 0.36], [F + 0.37, F + 0.67], [F + 0.68, F + 0.98], [F + 0.99, F + 1.28]], fc, 3)
 	# the waiting rows, facing the counter; one chair knocked over
 	for row: float in [22.2, 23.8, 25.4]:
 		f.box("chrome", Vector3(row - 0.03, F + 0.3, 139.6), Vector3(row + 0.03, F + 0.36, 144.0), Color(0.6, 0.6, 0.6))
@@ -961,23 +1057,31 @@ static func _exam_rooms(f: MillKit) -> void:
 
 
 static func _ward(f: MillKit) -> void:
-	var made := [true, false, true, true]
+	# Four beds along the north wall, all on the dressed bed the nearest one
+	# (WARD_HERO) was built with, each left differently: a blanket kicked to
+	# one side, one pulled straight, one bed stripped to its mattress with the
+	# blanket folded at its foot (MillWingDetail._ward). Lockers between them,
+	# privacy curtains on ceiling tracks gathered to different widths.
 	for i in 4:
 		var x := 25.4 + i * 2.2
+		var head := Vector3(x, F, Z1 - 0.12)
+		bed(f, head, PI, false, false, "room_metal")
+		match i:
+			0: dressed_bed(f, head, PI, 0.3, 3, Color(0.64, 0.56, 0.44), 0.7, false, false)   # tan blanket, its corner off the wall side
+			1: dressed_bed(f, head, PI, -0.42, 1)                                          # the hero: blue, the corner toward the door
+			2: stripped_bed(f, head, PI)
+			3: dressed_bed(f, head, PI, -0.12, 5, Color(0.52, 0.6, 0.5), 1.35, true, false)  # green, pulled nearly straight, the pillow slept on
+		locker(f, Vector3(x + 0.6, F, Z1 - 0.55), Vector3(x + 1.05, F + 0.8, Z1 - 0.1), i == WARD_HERO or i == 3)
 		if i == WARD_HERO:
-			# the frame without its old bedding, then the finished bedding on it
-			bed(f, Vector3(x, F, Z1 - 0.12), PI, false, false)
-			dressed_bed(f, Vector3(x, F, Z1 - 0.12), PI, -0.42, 1)
-			enamel_tray(f, Vector3(x + 0.82, F + 0.8, Z1 - 0.56), 0.12)
-		else:
-			bed(f, Vector3(x, F, Z1 - 0.12), PI, made[i])
-		f.box("painted", Vector3(x + 0.6, F, Z1 - 0.55), Vector3(x + 1.05, F + 0.8, Z1 - 0.1), CREAM, true)
-		if i == WARD_HERO:
-			privacy_curtain(f, Vector3(x + 1.1, F, Z1 - 0.05), Vector3(x + 1.1, F, Z1 - 2.3), G_TOP - 0.3, G_TOP, 0.42, 2.4,
-				Color(0.62, 0.74, 0.68), 2)
-		elif i < 3:
-			ward_curtain(f, Vector3(x + 1.1, 0, Z1 - 0.05), Vector3(x + 1.1, 0, Z1 - 2.3), G_TOP, 0.3 + 0.25 * (i % 2))
-	ward_curtain(f, Vector3(24.4, 0, 154.5), Vector3(30.0, 0, 154.5), G_TOP, 0.35)
+			enamel_tray(f, Vector3(x + 0.84, F + 0.8, Z1 - 0.4), 0.12)
+		if i < 3:
+			# the curtain between this bed and the next, gathered toward the wall
+			var open: float = [0.26, 0.42, 0.62][i]
+			var cloth: float = [2.1, 2.4, 2.9][i]
+			privacy_curtain(f, Vector3(x + 1.1, F, Z1 - 0.05), Vector3(x + 1.1, F, Z1 - 2.3), G_TOP - 0.3, G_TOP, open, cloth,
+				[Color(0.6, 0.72, 0.68), Color(0.62, 0.74, 0.68), Color(0.58, 0.7, 0.7)][i] as Color, [8, 2, 11][i] as int)
+	# the long curtain across the foot of the west beds, bunched at the west wall
+	privacy_curtain(f, Vector3(24.4, F, 154.5), Vector3(30.0, F, 154.5), G_TOP - 0.3, G_TOP, 0.3, 3.2, Color(0.6, 0.72, 0.7), 7)
 	# a drip stand by the second bed
 	var d := Vector3(26.9, F, 155.2)
 	f.rod("chrome", d, d + Vector3(0, 1.9, 0), 0.012, 5)
