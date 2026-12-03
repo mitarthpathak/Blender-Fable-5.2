@@ -100,6 +100,7 @@ func _ready() -> void:
 		return
 	var town: Node3D = $Town
 	_make_house_fills()
+	var seated := MillRoadGround.seat(town)   # the county road's trees and grass onto its ground (world/mill_road_ground.gd)
 	var stats := _setup_town(town)
 	_add_view_cameras()
 	_make_halos()
@@ -114,6 +115,7 @@ func _ready() -> void:
 	_noise.frequency = 1.0
 	MillInterior.attach(self)           # the way into the mill, and its inside (scripts/mill/)
 	WorldPass.attach(self)              # detail, cars, the open Mill Road (scripts/world/)
+	print("mill road trees and clumps seated: ", seated)
 	print("town ready: %d collision bodies, %d meshes kept, %d instanced into %d multimeshes (%d of them culled chunks), %d street lights" % [
 		stats["bodies"], stats["meshes"], stats["instanced"], stats["multimeshes"], stats.get("chunks", 0), _street_lights.size()])
 	var args := OS.get_cmdline_user_args()
