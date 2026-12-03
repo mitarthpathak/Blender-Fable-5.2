@@ -380,6 +380,18 @@ every frame. Where the ground under it is anything else, or once it has gone
 with the same gusts. In all: 11 sheets and 2 bags, moved only while the town
 is shown.
 
+## Worn fences
+
+`scripts/world/fence_wear.gd` wears the tall board fences (`fence_tall`).
+
+The runs are read from the faces of the fence's bottom rail: 48 runs, one per side, 924 m in all. Every 3 to 5 m along a run:
+- a damp, mossy band at the foot (`moss_strip.png`), where the boards stand in the wet grass;
+- on some boards, grime run down from the top (`grime_streaks.png`);
+- now and then a board hanging loose from its top nail, swung 7 to 17° off the line;
+- now and then a board fallen and lying in the grass at the foot.
+
+The boards use the fence's own wood and have no collision: they hang against the fence or lie flat. Two close views for screenshots, `fence_a` and `fence_b`, are in `town.gd`'s `VIEWS`.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof
