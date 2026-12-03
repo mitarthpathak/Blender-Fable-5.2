@@ -372,8 +372,13 @@ static func _lab(f: MillKit, rng: RandomNumberGenerator) -> void:
 
 
 static func _office(f: MillKit, rng: RandomNumberGenerator) -> void:
+	# cartons stacked in the corner, against the radiator's end and both
+	# walls: set apart, they left a pocket narrower than a person by the
+	# radiator, where the player stuck fast
 	for i in 4:
-		f.box("cardboard", Vector3(36.6, U + i * 0.3, 139.0), Vector3(37.3, U + i * 0.3 + 0.28, 139.5), Color(0.72, 0.62, 0.46), i == 0)
+		f.box("cardboard", Vector3(36.12, U + i * 0.3, 138.64), Vector3(36.8, U + i * 0.3 + 0.28, 139.14), Color(0.72, 0.62, 0.46), i == 0)
+	for i in 2:
+		f.box("cardboard", Vector3(36.84, U + i * 0.3, 138.64), Vector3(37.38, U + i * 0.3 + 0.28, 139.1), Color(0.66, 0.57, 0.42), i == 0)
 	_papers(f, rng, Vector3(35.0, U + 0.765, 142.3), 0.5, 4)
 	_papers(f, rng, Vector3(34.8, U, 143.8), 0.8, 5)
 	_bin(f, Vector3(34.2, U, 142.2), false)
