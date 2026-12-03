@@ -23,6 +23,7 @@ const SETTLE := 8               # physics frames a dropped player gets to land
 var town: Node3D
 var player: CharacterBody3D
 var ok := true
+var _catcher: ErrorCatcher
 
 
 static func run(town_node: Node3D) -> void:
@@ -30,6 +31,8 @@ static func run(town_node: Node3D) -> void:
 	t.name = "StabilityTest"
 	t.town = town_node
 	town_node.add_child(t)
+	t._catcher = ErrorCatcher.new()
+	OS.add_logger(t._catcher)
 	t._run.call_deferred()
 
 
@@ -56,6 +59,12 @@ func _run() -> void:
 	var good := nodes_after <= nodes_before + 5
 	ok = ok and good
 	print("TEST stability: nodes %d before the sweep, %d after (no more than +5): %s" % [nodes_before, nodes_after, "PASS" if good else "FAIL"])
+	var errs := _catcher.taken()
+	OS.remove_logger(_catcher)
+	for e in errs.slice(0, 10):
+		print("TEST   error: ", e)
+	ok = ok and errs.is_empty()
+	print("TEST stability: %d engine or script errors while the game ran: %s" % [errs.size(), "PASS" if errs.is_empty() else "FAIL"])
 	print("TEST stability-selftest passed: ", ok)
 	get_tree().quit()
 
