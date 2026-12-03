@@ -109,6 +109,7 @@ func build() -> void:
 	_ground = ground
 	_wood(ground)
 	stats["floor"] = WoodFloor.new(self).build()   # grass, logs, stumps, stones under the trees (wood_floor.gd)
+	stats["landmarks"] = Landmarks.new(self).build()   # radio mast, water tower, pylons on the far hills (landmarks.gd)
 	_apply_quality(_quality if _quality != "" else "high")
 	stats["ms"] = Time.get_ticks_msec() - t0
 
