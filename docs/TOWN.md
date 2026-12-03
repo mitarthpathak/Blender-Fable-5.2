@@ -353,6 +353,22 @@ Two things the mill left in its receiving yard (`mill_yard_plant.gd`).
 Both have collision. Their spots keep clear of the truck, the bales, the
 physics crates and the path from the gate to the dock steps.
 
+## Cobwebs on the porches
+
+Cobwebs and drifted leaves sit in the sheltered corners of the neighbours'
+houses (`porch_webs.gd`), under the porch roofs and the eaves where nobody
+has swept for years. The corners are found by ray on each house's own mesh,
+because the porch roofs have no collision. A corner is a point round the
+house with:
+
+- a ceiling 1.6 to 3.4 m above the deck or the ground;
+- open air to at least one side, so it is not inside a room;
+- a wall within reach just under the ceiling.
+
+Where two walls meet, the web spans the angle; sometimes a smaller web hangs
+lower. Leaf litter drifts against the foot of the wall below. The player's
+own house is left as it is. In all: 49 webs and 36 leaf drifts on 9 houses.
+
 ## Roofs
 
 `game/scripts/world/roof_detail.gd` finds each house's ridge from its roof

@@ -90,6 +90,7 @@ func build() -> void:
 	stats["crows"] = Crows.attach(self)              # crows on the wires and circling over the wood (crows.gd)
 	stats["flyers"] = PoleFlyers.attach(self)        # old notices and staples on the utility poles (pole_flyers.gd)
 	stats["yard_plant"] = MillYardPlant.attach(self)  # a dead forklift and a full skip in the mill yard (mill_yard_plant.gd)
+	stats["porch_webs"] = PorchWebs.attach(self)      # cobwebs and drifted leaves under the porch roofs (porch_webs.gd)
 	PhysicsProps.attach(self)
 	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
 
