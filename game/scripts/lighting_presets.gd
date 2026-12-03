@@ -837,7 +837,8 @@ func _load_settings() -> void:
 		elif arg.begins_with("--brightness="):
 			brightness = clampf(float(arg.get_slice("=", 1)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
 	if "--preset-shots" in args or "--town-perf" in args or "--selftest" in args or "--town-selftest" in args \
-			or "--switch-selftest" in args or "--door-selftest" in args:
+			or "--switch-selftest" in args or "--door-selftest" in args \
+			or "--prop-selftest" in args:
 		frozen = true              # tests and screenshots never run the clock
 
 
