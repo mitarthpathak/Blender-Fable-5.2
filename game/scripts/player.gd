@@ -196,6 +196,12 @@ func turn_camera(yaw: float) -> void:
 	_pivot.rotation.y += yaw
 
 
+## Point the camera at `yaw` round the player (relative to the body) and
+## `pitch` up or down, as the mouse would leave it. Tools use it.
+func look_at_angles(yaw: float, pitch: float) -> void:
+	_pivot.rotation = Vector3(clampf(pitch, -1.2, 0.9), yaw, 0.0)
+
+
 ## Where the camera looks, as a world yaw (0 is -Z).
 func view_yaw() -> float:
 	return rotation.y + _pivot.rotation.y
