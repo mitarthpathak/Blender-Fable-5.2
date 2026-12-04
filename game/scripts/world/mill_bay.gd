@@ -224,7 +224,7 @@ func _tyre_marks() -> void:
 		var box := _world_aabb(truck)
 		stop = Vector2(box.get_center().x, box.end.z - 1.15)
 		stats["truck_rear_axle"] = stop
-	var w := 512
+	var w := 1024
 	var h := int(w * MARKS.size.y / MARKS.size.x)
 	_acc = PackedFloat32Array()             # a member: packed arrays are passed by value
 	_acc.resize(w * h)
@@ -249,14 +249,15 @@ func _tyre_marks() -> void:
 			_stamp(w, h, c, rng.randf_range(0.14, 0.24), strength * 0.6)
 	var noise := FastNoiseLite.new()
 	noise.seed = 12
-	noise.frequency = 0.08
+	noise.frequency = 0.04
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	for y in h:
 		for x in w:
 			var a := _acc[y * w + x]
 			if a <= 0.0:
 				continue
-			a = clampf(a, 0.0, 0.8) * clampf(0.8 + noise.get_noise_2d(x, y) * 0.6, 0.25, 1.0)
+			# black on the yard's dark concrete only reads near opaque: lift the low end
+			a = clampf(pow(a, 0.55) * 1.3 * clampf(0.85 + noise.get_noise_2d(x, y) * 0.5, 0.35, 1.0), 0.0, 0.92)
 			img.set_pixel(x, y, Color(0.02, 0.019, 0.018, a))
 	img.generate_mipmaps()
 	var d := Decal.new()
@@ -300,9 +301,13 @@ func _track(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, a0: float, a1: f
 		var side := Vector2(-dir.y, dir.x)
 		var other := p - dir * 3.1      # the trailing axle: the rear going forward, the front backing
 		var a := lerpf(a0, a1, pow(t, 1.4))
+		# a haze of rubber and dust over the whole lane, which still reads far
+		# off where the mipmaps have averaged the thin tracks away
+		if i % 8 == 0:
+			_stamp(w, h, p - dir * 1.5, 1.1, a * 0.3)
 		for wheel: float in [-0.82, 0.82]:
-			_stamp(w, h, p + side * wheel, 0.12, a)
-			_stamp(w, h, other + side * wheel * 0.92, 0.1, a * 0.6)
+			_stamp(w, h, p + side * wheel, 0.15, a)
+			_stamp(w, h, other + side * wheel * 0.92, 0.13, a * 0.6)
 
 
 ## A tyre's width of rubber at `p` (yard x, z) into the accumulation buffer.
