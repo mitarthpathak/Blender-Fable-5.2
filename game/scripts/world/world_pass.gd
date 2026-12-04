@@ -85,6 +85,7 @@ func build() -> void:
 	CarTreeDetail.attach(self)          # car paint, glass, tyres; bark, moss, wind, leaves (car_tree_detail.gd)
 	town_details()
 	stats["road_edges"] = RoadEdges.attach(self)   # leaf drifts, wet gutters, worn paint, 14's gate (road_edges.gd)
+	stats["fallen_tree"] = FallenTree.attach(self)   # how the east-end tree came down, and what it hit (fallen_tree.gd)
 	stats["town_props"] = TownDetail.attach(self)   # cans, bin bags, crates, tyres in 3D (town_detail.gd)
 	stats["surround"] = WorldSurround.attach(self)   # land, hills and a dead wood round the map (world_surround.gd)
 	stats["overgrown"] = OvergrownYards.attach(self)   # weeds along walls and fences, wild shrubs (overgrown_yards.gd)

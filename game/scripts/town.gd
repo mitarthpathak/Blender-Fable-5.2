@@ -75,6 +75,11 @@ const VIEWS := {
 	# Ashgrove's road and gutters, and the walk from the gate to the porch
 	"kerb_west": [Vector3(-8.0, 1.1, 15.5), Vector3(6.0, -0.4, 10.0)],
 	"gate_path": [Vector3(1.6, 1.1, 9.7), Vector3(1.9, -0.2, 3.5)],
+	# the fallen tree across the east end of Ashgrove: down the road at it,
+	# at the snapped stump, and where the crown came down on L9's fence
+	"tree_road": [Vector3(26.0, 1.1, 15.0), Vector3(35.5, 0.3, 13.5)],
+	"tree_stump": [Vector3(32.4, 1.15, 22.6), Vector3(36.4, 0.0, 19.6)],
+	"tree_crown": [Vector3(34.0, 1.15, 10.6), Vector3(37.0, -0.35, 7.4)],
 }
 
 var _street_lights: Array[OmniLight3D] = []
@@ -776,12 +781,72 @@ func _self_test() -> void:
 	# Along Ashgrove to the east end.
 	player.global_position = Vector3(30.0, -0.5, 14.2)
 	await _walk(player, -PI / 2.0, 6.0)
-	print("TEST east end: stopped at x=%.1f (the fallen trunk crosses this line at 34.8, edge wall at 39)" % player.global_position.x)
+	print("TEST east end: stopped at x=%.1f (the fallen tree's crown is in the way from 32.5, its trunk crosses at 34.8, edge wall at 39)" % player.global_position.x)
 	player.global_position = Vector3(-24.0, -0.5, 14.2)
 	await _walk(player, PI / 2.0, 6.0)
 	print("TEST west end: stopped at x=%.1f (barriers at -29, edge wall at -31)" % player.global_position.x)
+	await _fallen_tree_checks(player)
 	await _camera_checks(player)
 	get_tree().quit()
+
+
+## The fallen tree at the east end (scripts/world/fallen_tree.gd): walking
+## east along each line across it, the player stops where the tree is first
+## in the way, both ends of the trunk and the crown on L9's fence included,
+## not before (nothing unseen) and not after (nothing walked through). Then
+## the camera, swung round the player at both ends, must not end up inside
+## the branches.
+func _fallen_tree_checks(player: CharacterBody3D) -> void:
+	var stump := find_child("fallen_tree_stump", true, false) as Node3D
+	for lane: Array in [["north sidewalk", 8.95], ["road", 11.6], ["road centre", 14.2], ["road", 16.6], ["south sidewalk", 19.0], ["lawn by the stump", 20.4]]:
+		var z: float = lane[1]
+		# where the first thing in the way is, by the tree's own geometry
+		var first := 38.5 - 0.1                     # the edge fence
+		for p: Vector3 in FallenTree.low_points:
+			if absf(p.z - z) < 0.3 and p.x > 25.0:
+				first = minf(first, p.x)
+		if stump and absf(stump.global_position.z - z) < 0.36 + 0.3:
+			first = minf(first, stump.global_position.x - sqrt(maxf(0.0, pow(0.36 + 0.28, 2) - pow(stump.global_position.z - z, 2))) + 0.28)
+		var want := first - 0.28
+		player.global_position = Vector3(25.0, 0.2, z)
+		player.velocity = Vector3.ZERO
+		for i in 20:
+			await get_tree().physics_frame
+		await _walk(player, -PI / 2.0, 7.0)
+		var x := player.global_position.x
+		var ok := x <= want + 0.2 and x >= want - 0.7
+		print("TEST fallen tree, %s (z %.1f): stopped at x=%.2f, the tree is first in the way at x=%.2f (want %.2f, -0.7..+0.2): %s" % [
+			lane[0], z, x, first, want, "PASS" if ok else "FAIL"])
+		if not ok:
+			print("TEST   blocked by %s" % await _blocker(player))
+	# the camera swung round the player beside the butt and by the crown
+	var points: PackedVector3Array = []
+	var tree := find_child("fallen_tree", true, false) as MeshInstance3D
+	if tree:
+		for si in tree.mesh.get_surface_count():
+			for v: Vector3 in tree.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				points.append(tree.global_transform * v)
+	var inside := 0
+	var tried := 0
+	for spot: Vector3 in [Vector3(34.6, 0.2, 19.6), Vector3(33.2, 0.2, 13.0), Vector3(33.5, 0.2, 9.3)]:
+		player.global_position = spot
+		player.velocity = Vector3.ZERO
+		for i in 20:
+			await get_tree().physics_frame
+		for k in 12:
+			for pitch: float in [0.0, -0.35]:
+				player.look_at_angles(TAU * k / 12.0, pitch)
+				for i in 8:
+					await get_tree().process_frame
+				var cam := get_viewport().get_camera_3d()
+				tried += 1
+				var near := INF
+				for p in points:
+					near = minf(near, p.distance_squared_to(cam.global_position))
+				if near < 0.09 * 0.09:
+					inside += 1
+	print("TEST fallen tree, camera swung round the player at the butt, the road and the crown: inside the branches %d of %d views (want 0): %s" % [
+		inside, tried, "PASS" if inside == 0 else "FAIL"])
 
 
 ## Movement follows the camera, not the body; aiming turns the body to the camera.
