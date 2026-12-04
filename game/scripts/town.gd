@@ -80,6 +80,11 @@ const VIEWS := {
 	"tree_road": [Vector3(26.0, 1.1, 15.0), Vector3(35.5, 0.3, 13.5)],
 	"tree_stump": [Vector3(32.4, 1.15, 22.6), Vector3(36.4, 0.0, 19.6)],
 	"tree_crown": [Vector3(34.0, 1.15, 10.6), Vector3(37.0, -0.35, 7.4)],
+	# the mill: from the county road, through the gate, and up close at the
+	# east loading bay (dock 05) with the delivery pickup backed against it
+	"mill_approach": [Vector3(6.0, -0.6, 104.0), Vector3(4.0, -1.0, 137.0)],
+	"mill_yard": [Vector3(4.8, -1.6, 123.0), Vector3(6.0, -1.9, 137.0)],
+	"dock_bay": [Vector3(14.6, -1.65, 131.2), Vector3(10.6, -2.45, 136.9)],
 }
 
 var _street_lights: Array[OmniLight3D] = []
@@ -768,6 +773,18 @@ func _self_test() -> void:
 		reached.z, reached.y, "PASS" if reached.z >= 125.5 and absf(reached.y + 3.19) < 0.3 else "FAIL"])
 	if reached.z < 125.5:
 		print("TEST   blocked by %s" % await _blocker(player))
+	# On across the yard to the way in (dock 04, mill_bay.gd): between the two
+	# bollards and up the steps onto the dock, at the jammed shutter.
+	for leg: Vector3 in [Vector3(3.0, 0, 131.5), Vector3(3.0, 0, 133.4), Vector3(3.0, 0, 135.9)]:
+		if not await _walk_to(player, leg, 12.0):
+			break
+	var dock := player.global_position
+	print("TEST yard to the entrance steps: reached z=%.1f y=%.2f (dock floor -2.46 from z 135.4): %s" % [
+		dock.z, dock.y, "PASS" if dock.z >= 135.4 and absf(dock.y + 2.455) < 0.15 else "FAIL"])
+	if dock.z < 135.4:
+		print("TEST   blocked by %s" % await _blocker(player))
+	var bay: Dictionary = get_node("WorldPass").stats.get("mill_bay", {}) if has_node("WorldPass") else {}
+	print("TEST mill receiving bay: %s: %s" % [bay, "PASS" if bay.get("tyre_triangles_cut", 0) > 0 and bay.get("bumpers", 0) == 2 else "FAIL"])
 	# Up a curb from the road onto the sidewalk.
 	player.global_position = Vector3(10.0, -0.5, 13.0)
 	await _walk(player, 0.0, 3.5)
