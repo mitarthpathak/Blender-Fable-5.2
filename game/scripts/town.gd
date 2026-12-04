@@ -962,6 +962,10 @@ func _first_person_checks(player: CharacterBody3D) -> void:
 	player.force_aim = true
 	for i in 60:
 		await get_tree().physics_frame
+	# the pose is posed on drawn frames: on a loaded headless run several
+	# physics steps can fall in one, so give it drawn frames to settle too
+	for i in 60:
+		await get_tree().process_frame
 	if rig and rig.rifle:
 		var cam_forward := -cam.global_transform.basis.z
 		var muzzle: Vector3 = rig.rifle.global_transform.basis.z.normalized()
