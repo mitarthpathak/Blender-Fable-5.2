@@ -66,6 +66,12 @@ const VIEWS := {
 	"front_door": [Vector3(1.70, 1.62, -0.45), Vector3(2.8, 0.9, 18.0)],
 	"junction": [Vector3(9.5, 1.65, 9.4), Vector3(2.0, 1.4, 24.0)],
 	"side_street": [Vector3(5.6, 1.65, 27.0), Vector3(1.2, 1.6, 50.0)],
+	# Ashgrove from the player's gate to 16 Ashgrove and its pole (P3), at eye height
+	"porch_across": [Vector3(23.0, 1.6, 19.2), Vector3(19.6, 1.3, -0.5)],
+	"porch_close": [Vector3(16.6, 1.2, 6.8), Vector3(18.8, 1.0, -0.4)],
+	"ashgrove_east": [Vector3(5.5, 1.25, 11.2), Vector3(20.0, 1.0, 2.5)],
+	"junction_home": [Vector3(3.6, 1.15, 25.0), Vector3(3.2, 1.6, 0.0)],
+	"home_gate": [Vector3(1.8, 1.25, 11.0), Vector3(1.8, 1.25, -0.2)],
 }
 
 var _street_lights: Array[OmniLight3D] = []

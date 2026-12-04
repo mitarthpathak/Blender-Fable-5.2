@@ -76,6 +76,7 @@ func build() -> void:
 	_find_meshes()
 	stats["photo_textures"] = PhotoTextures.apply_town(town)   # wet asphalt, clapboard siding (photo_textures.gd)
 	stats["window_photos"] = WindowAtlas.apply(town)            # curtains, blinds, boarded windows (window_atlas.gd)
+	stats["house_fronts"] = HouseFronts.attach(self)   # curtains behind the glass, sills, porch shade, 14's door (house_fronts.gd)
 	open_mill_road()
 	CountyRoad.attach(self)             # the road down to the mill: fixed and filled in (county_road.gd)
 	mill_outside()
