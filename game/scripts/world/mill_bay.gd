@@ -13,7 +13,7 @@ extends RefCounted
 ##   spalled under it, aggregate and rebar showing, the chips below; hazard
 ##   stripes worn off where loads were dragged; the dock plate leaning by it;
 ## - in the yard: the tyre marks of trucks that came through the gate,
-##   swung out east and reversed in to the dock, darkest where they turned
+##   pulled forward and backed in to the dock, darkest where they turned
 ##   and braked;
 ## - the entrance, dock 04 in the middle, where the player goes in: yellow
 ##   nosing on its steps, two yellow bollards guarding them, a trodden path
@@ -30,13 +30,14 @@ const DOOR_W := 4.0
 const DOOR_LO := Y_YARD + 0.68
 const DOOR_HI := Y_YARD + 4.2
 ## The tyre-mark decal's square of the yard (x, z).
-const MARKS := Rect2(0.0, 121.6, 17.0, 15.3)
+const MARKS := Rect2(-6.0, 121.6, 23.0, 15.3)
 
 var wp: WorldPass
 var rng := RandomNumberGenerator.new()
 var stats := {}
 var root: Node3D
 var _acc: PackedFloat32Array           # the tyre marks' rubber, while they are drawn
+var _mark_size: Vector2
 
 
 static func attach(world_pass: WorldPass) -> Dictionary:
@@ -213,10 +214,9 @@ func _dock_edge() -> void:
 
 # --- The yard --------------------------------------------------------------------------------------
 
-## Trucks came in at the gate, swung out east and reversed in to dock 05,
-## the last one still there. Each run is a pair of rear-wheel tracks and a
-## pair of front ones; the reversing end is darkest, where the tyres turned
-## on the spot and braked.
+## Trucks came in at the gate, pulled forward across the yard, and backed in
+## a curve to dock 05, the last one still there. The marks cross the open
+## yard in front of the entrance, where they are seen from the gate.
 func _tyre_marks() -> void:
 	var truck := wp.town.find_child("car_mill_delivery", true, false) as Node3D
 	var stop := Vector2(BAY_X - 0.1, 134.0)
@@ -228,37 +228,25 @@ func _tyre_marks() -> void:
 	var h := int(w * MARKS.size.y / MARKS.size.x)
 	_acc = PackedFloat32Array()             # a member: packed arrays are passed by value
 	_acc.resize(w * h)
+	_mark_size = Vector2(w, h)
+	# Each run: in through the gate, forward and swinging west across the
+	# open yard to stop short of dock 03, then back, the rear wheels leading,
+	# in a curve east to dock 05. Rubber is darkest where the tyres scrubbed
+	# turning on the spot (the change of direction) and braking at the dock.
 	for run in 7:
-		var p0 := Vector2(15.2 + rng.randf_range(-0.8, 1.0), 126.2 + rng.randf_range(-0.9, 0.6))
-		var p1 := Vector2(12.8 + rng.randf_range(-0.5, 0.5), 126.8 + rng.randf_range(-0.6, 0.6))
+		var strength := 0.75 if run == 0 else rng.randf_range(0.3, 0.55)
+		var turn := Vector2(-1.8 + rng.randf_range(-1.2, 1.0), 128.6 + rng.randf_range(-0.8, 0.8))
+		var gate := Vector2(3.9 + rng.randf_range(-0.9, 0.9), 121.7)
 		var p3 := stop + Vector2(rng.randf_range(-0.22, 0.22), rng.randf_range(-0.5, 0.0) if run > 0 else 0.0)
-		var p2 := Vector2(p3.x + rng.randf_range(-0.2, 0.2), 129.8 + rng.randf_range(-0.6, 0.6))
-		var strength := 0.6 if run == 0 else rng.randf_range(0.25, 0.5)
-		var prev := p0
-		var steps := 160
-		for i in steps + 1:
-			var t := float(i) / steps
-			var p := _bezier(p0, p1, p2, p3, t)
-			var dir := (p - prev).normalized() if i > 0 else (p1 - p0).normalized()
-			prev = p
-			var side := Vector2(-dir.y, dir.x)
-			var front := p - dir * 3.1                          # it was reversing: the front is behind
-			var a := strength * (0.35 + 0.65 * pow(t, 1.6))
-			for wheel: float in [-0.8, 0.8]:
-				_stamp(w, h, p + side * wheel, 0.11, a)
-				_stamp(w, h, front + side * wheel * 0.95, 0.1, a * 0.55)
-		# the forward run in from the gate, lighter
-		var g0 := Vector2(4.2 + rng.randf_range(-0.8, 0.8), 121.7)
-		var g1 := Vector2(8.0, 123.0 + rng.randf_range(-0.5, 0.5))
-		var g2 := Vector2(12.5, 124.8)
-		for i in 121:
-			var t := float(i) / 120.0
-			var p := _bezier(g0, g1, g2, p0 + Vector2(1.5, -0.3), t)
-			var q := _bezier(g0, g1, g2, p0 + Vector2(1.5, -0.3), minf(1.0, t + 0.01))
-			var dir := (q - p).normalized()
-			var side := Vector2(-dir.y, dir.x)
-			for wheel: float in [-0.8, 0.8]:
-				_stamp(w, h, p + side * wheel, 0.1, strength * 0.22)
+		# forward: the front wheels lead, the rear ones follow 3.1 m behind
+		_track(gate, gate + Vector2(0.4, 3.0), turn + Vector2(3.2, -1.6), turn, strength * 0.45, strength * 0.35)
+		# reverse: from the turn, the rear wheels lead east to the dock
+		_track(turn, turn + Vector2(4.2, -0.9), Vector2(p3.x - 0.6, 129.2 + rng.randf_range(-0.6, 0.6)), p3,
+			strength * 0.7, strength)
+		# scrub where it stopped and turned the wheel before backing
+		for k in 6:
+			var c := turn + Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.4, 0.4))
+			_stamp(w, h, c, rng.randf_range(0.14, 0.24), strength * 0.6)
 	var noise := FastNoiseLite.new()
 	noise.seed = 12
 	noise.frequency = 0.08
@@ -268,8 +256,8 @@ func _tyre_marks() -> void:
 			var a := _acc[y * w + x]
 			if a <= 0.0:
 				continue
-			a = clampf(a, 0.0, 0.85) * clampf(0.75 + noise.get_noise_2d(x, y) * 0.6, 0.2, 1.0)
-			img.set_pixel(x, y, Color(0.035, 0.033, 0.03, a))
+			a = clampf(a, 0.0, 0.8) * clampf(0.8 + noise.get_noise_2d(x, y) * 0.6, 0.25, 1.0)
+			img.set_pixel(x, y, Color(0.02, 0.019, 0.018, a))
 	img.generate_mipmaps()
 	var d := Decal.new()
 	d.texture_albedo = ImageTexture.create_from_image(img)
@@ -294,6 +282,27 @@ func _tyre_marks() -> void:
 static func _bezier(a: Vector2, b: Vector2, c: Vector2, d: Vector2, t: float) -> Vector2:
 	var u := 1.0 - t
 	return a * u * u * u + b * 3.0 * u * u * t + c * 3.0 * u * t * t + d * t * t * t
+
+
+## One pass of a truck along a curve (yard x, z): the leading axle's pair of
+## wheels on the curve, the trailing pair 3.1 m back along it. `a0` -> `a1`:
+## the rubber laid at the start and at the end.
+func _track(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, a0: float, a1: float) -> void:
+	var w := int(_mark_size.x)
+	var h := int(_mark_size.y)
+	var prev := p0
+	var steps := 180
+	for i in steps + 1:
+		var t := float(i) / steps
+		var p := _bezier(p0, p1, p2, p3, t)
+		var dir := (p - prev).normalized() if i > 0 else (p1 - p0).normalized()
+		prev = p
+		var side := Vector2(-dir.y, dir.x)
+		var other := p - dir * 3.1      # the trailing axle: the rear going forward, the front backing
+		var a := lerpf(a0, a1, pow(t, 1.4))
+		for wheel: float in [-0.82, 0.82]:
+			_stamp(w, h, p + side * wheel, 0.12, a)
+			_stamp(w, h, other + side * wheel * 0.92, 0.1, a * 0.6)
 
 
 ## A tyre's width of rubber at `p` (yard x, z) into the accumulation buffer.
@@ -407,6 +416,7 @@ func _build(k: MillKit, label: String, shadows := true) -> void:
 			if _paint == null:
 				_paint = MillKit.material("painted").duplicate()
 				(_paint as BaseMaterial3D).albedo_color = Color.WHITE
+				(_paint as BaseMaterial3D).vertex_color_is_srgb = true
 			mi.material_override = _paint
 
 
