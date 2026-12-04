@@ -72,6 +72,9 @@ const VIEWS := {
 	"ashgrove_east": [Vector3(5.5, 1.25, 11.2), Vector3(20.0, 1.0, 2.5)],
 	"junction_home": [Vector3(3.6, 1.15, 25.0), Vector3(3.2, 1.6, 0.0)],
 	"home_gate": [Vector3(1.8, 1.25, 11.0), Vector3(1.8, 1.25, -0.2)],
+	# Ashgrove's road and gutters, and the walk from the gate to the porch
+	"kerb_west": [Vector3(-8.0, 1.1, 15.5), Vector3(6.0, -0.4, 10.0)],
+	"gate_path": [Vector3(1.6, 1.1, 9.7), Vector3(1.9, -0.2, 3.5)],
 }
 
 var _street_lights: Array[OmniLight3D] = []
@@ -316,8 +319,9 @@ var fixed_scale := false           # set by --scale=
 ## patches, sidewalks and concrete are damp. Darker, and smoother, so the
 ## street lights and the moon put a sheen on them. Roughness here multiplies
 ## each texture's own roughness channel; the third number is the specular.
-## The puddles keep their own settings.
-const WET := {"road": [0.8, 0.62, 0.42], "road_patch": [0.82, 0.66, 0.42], "sidewalk": [0.86, 0.75, 0.42],
+## The puddles keep their own settings. The road itself has mostly dried:
+## the water stays where it collects, painted on by road_edges.gd.
+const WET := {"road": [0.86, 0.84, 0.38], "road_patch": [0.88, 0.86, 0.38], "sidewalk": [0.86, 0.75, 0.42],
 	"concrete": [0.88, 0.8, 0.45]}
 
 
