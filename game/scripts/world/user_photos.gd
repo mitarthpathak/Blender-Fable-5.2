@@ -27,8 +27,6 @@ const REPLACE := {
 	"puddle.png": "puddle_concrete.png",
 	"tyre_marks.png": "tyre_marks_straight.png",
 	"mud_ground.png": "lawn_dead.png",
-	"moss_patches.png": "moss_patch.png",
-	"moss.png": "moss_patch.png",
 	"steel_door.png": "door_wood_weathered.png",
 	"fallen_leaves_ground.png": "leaf_litter.png",
 }
@@ -38,7 +36,7 @@ const BY_MATERIAL := {
 	"wood_weathered": "pallet_wood.png", "metal_rust": "drum_rusty.png",
 }
 ## photos whose old texture held other things (an atlas): never swapped by name
-const NOT_BY_NAME := ["leaf_atlas.png", "house_numbers.png"]
+const NOT_BY_NAME := ["leaf_atlas.png", "house_numbers.png", "leaf_litter.png"]
 
 
 static func enabled() -> bool:
@@ -208,13 +206,15 @@ static func place(wp: WorldPass) -> Dictionary:
 	_mailbox(wp, root, Vector3(0.4, 0.0, 7.9))
 	wp.decal(USER + "doormat.png", Vector3(1.775, 0.03, 0.70), Vector3.DOWN, 0.86, 0.56, 0.2)
 	# the mill: its faded name, weeds along the facade, the reversing marks
-	wp.decal(USER + "ghost_sign_mill.png", GHOST_SIGN, Vector3.BACK, 9.0, 6.0, 0.6, Color(1, 1, 1, 0.75), Vector3.UP, 120.0)
+	wp.decal(USER + "ghost_sign_mill.png", GHOST_SIGN, Vector3.BACK, 9.0, 6.0, 0.6, Color(1, 1, 1, 0.4), Vector3.UP, 120.0)
 	for i in 8:
 		var wx := -14.0 + i * 3.4 + rng.randf_range(-0.6, 0.6)
 		if absf(wx - MillBay.BAY_X) < 2.6 or absf(wx - 6.0) < 1.6:
 			continue
 		_quad(root, "yard_edge_weeds.png", Vector3(wx, MillBay.Y_YARD + 0.42, MillBay.APRON_Z - 0.06), Basis(Vector3.UP, PI), Vector2(1.4, 0.93))
 	wp.decal(USER + "tyre_marks_reverse.png", Vector3(2.0, MillBay.Y_YARD, 129.0), Vector3.DOWN, 5.0, 3.3, 0.6, Color(1, 1, 1, 0.7), Vector3(0.4, 0, 1), 60.0)
+	for mx in [-12.0, -7.5, 16.5]:
+		wp.decal(USER + "moss_patch.png", Vector3(mx, MillBay.Y_YARD, MillBay.APRON_Z - 0.5), Vector3.DOWN, 0.9, 0.9, 0.4)
 	wp.decal(USER + "oil_stain_patch.png", Vector3(-3.0, MillBay.Y_YARD, 127.0), Vector3.DOWN, 1.6, 1.6, 0.6)
 	_tree_bits(wp, root, rng)
 	st["decals"] = root.get_child_count()
