@@ -75,6 +75,8 @@ const VIEWS := {
 	# Ashgrove's road and gutters, and the walk from the gate to the porch
 	"kerb_west": [Vector3(-8.0, 1.1, 15.5), Vector3(6.0, -0.4, 10.0)],
 	"gate_path": [Vector3(1.6, 1.1, 9.7), Vector3(1.9, -0.2, 3.5)],
+	"fence_a": [Vector3(25.0, 1.5, 51.5), Vector3(27.3, 0.8, 55.8)],
+	"fence_b": [Vector3(13.6, 1.5, -14.0), Vector3(11.6, 0.8, -17.2)],
 }
 
 var _street_lights: Array[OmniLight3D] = []
