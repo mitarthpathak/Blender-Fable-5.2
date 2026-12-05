@@ -72,6 +72,8 @@ const VIEWS := {
 	"ashgrove_east": [Vector3(5.5, 1.25, 11.2), Vector3(20.0, 1.0, 2.5)],
 	"junction_home": [Vector3(3.6, 1.15, 25.0), Vector3(3.2, 1.6, 0.0)],
 	"home_gate": [Vector3(1.8, 1.25, 11.0), Vector3(1.8, 1.25, -0.2)],
+	"fence_a": [Vector3(25.0, 1.5, 51.5), Vector3(27.3, 0.8, 55.8)],
+	"fence_b": [Vector3(13.6, 1.5, -14.0), Vector3(11.6, 0.8, -17.2)],
 }
 
 var _street_lights: Array[OmniLight3D] = []

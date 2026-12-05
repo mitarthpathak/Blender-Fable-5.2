@@ -313,6 +313,43 @@ func _catch_fall(delta: float) -> void:
 		push_warning("Player fell out of the world; put back at %s" % _safe_spot)
 
 
+## Falling but not getting any lower: the capsule is wedged between two
+## things (a gap narrower than it, between a radiator's end and a carton,
+## say) and would hang there for ever while its fall speed grew. After a
+## few such frames it is stepped out sideways where there is room, and
+## its fall speed is reset so it does not slam down when it comes free.
+func _unwedge(y_before: float) -> void:
+	if is_on_floor() or velocity.y > -1.0 or global_position.y < y_before - 0.004:
+		_wedged = 0
+		return
+	_wedged += 1
+	if _wedged < 6:
+		return
+	var out := Vector3.ZERO
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		out += Vector3(n.x, 0.0, n.z)
+	# the way out: the first of eight directions, nearest the push of what
+	# holds it first, that has room for a short step
+	var dirs: Array[Vector3] = []
+	for k in 8:
+		dirs.append(Vector3(sin(k * TAU / 8.0), 0.0, cos(k * TAU / 8.0)))
+	if out.length() > 0.01:
+		var o := out.normalized()
+		dirs.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.dot(o) > b.dot(o))
+	var lifted := global_transform.translated(Vector3.UP * 0.12)    # off the edges it rests on
+	for d in dirs:
+		if not test_move(lifted, d * 0.3):
+			global_position += Vector3.UP * 0.12 + d * 0.3
+			reset_physics_interpolation()
+			break
+	velocity.y = -1.0
+	_wedged = 0
+
+
+var _wedged := 0
+
+
 ## How far the spring arm let the camera out, against the length it wants.
 func arm_lengths() -> Vector2:
 	return Vector2(_arm.get_hit_length(), _arm.spring_length)
@@ -363,9 +400,11 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
 	var before := velocity
+	var y_before := global_position.y
 	move_and_slide()
 	_push_props(before)
 	_kick_light_props(before)
+	_unwedge(y_before)
 	_catch_fall(delta)
 
 	var aiming := force_aim or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
