@@ -21,6 +21,9 @@ extends Node3D
 ##   --mill-selftest   walk from the yard into the mill and through it, and out
 ##   --wing-selftest   walk through the east wing, up its stairs, and out into the weaving shed
 ##   --mill-shots      screenshots inside [--out=dir] [--frames=n] [--views=a,b]
+##                     [--lock-exposure: eyes fully adjusted and the flicker clock
+##                     held, so two captures compare; --no-grain: see graphics_extras;
+##                     --stats: print frame time, draw calls and primitives per view]
 
 const LAYER := 1
 const CUT := AABB(Vector3(0.95, -2.62, 136.74), Vector3(4.1, 3.7, 0.24))   # the dock door, through the facade
@@ -46,9 +49,14 @@ const VIEWS := {
 	# the east wing (MillWing)
 	"lobby": [Vector3(20.8, -0.85, 139.2), Vector3(33.0, -1.5, 143.6)],
 	"lobby_desk": [Vector3(26.8, -0.85, 145.9), Vector3(31.5, -1.4, 140.3)],
+	"office_close": [Vector3(30.1, -0.95, 143.7), Vector3(31.2, -1.7, 141.8)],
+	"office_sweep": [Vector3(28.9, -1.05, 143.0), Vector3(31.6, -1.75, 141.9)],
 	"wing_corridor": [Vector3(20.5, -0.85, 151.9), Vector3(33.0, -1.2, 151.9)],
 	"exam": [Vector3(24.6, -0.85, 150.3), Vector3(20.5, -1.7, 147.4)],
 	"ward": [Vector3(27.7, -0.85, 153.4), Vector3(31.0, -1.6, 156.5)],
+	"ward_close": [Vector3(28.7, -0.95, 153.7), Vector3(27.5, -1.9, 155.7)],
+	"ward_bed": [Vector3(28.45, -1.2, 155.0), Vector3(27.55, -1.85, 156.1)],
+	"ward_east": [Vector3(29.4, -0.95, 153.55), Vector3(31.4, -1.9, 155.9)],
 	"stairs": [Vector3(34.1, -0.85, 156.3), Vector3(36.2, 0.6, 149.4)],
 	"training": [Vector3(32.4, 2.95, 145.7), Vector3(21.0, 1.9, 139.8)],
 	"training_side": [Vector3(20.6, 2.95, 145.6), Vector3(30.5, 2.0, 139.2)],
@@ -90,6 +98,7 @@ var _drone: AudioStreamPlayer
 var _cam_with_env: Camera3D
 var _quality := ""
 var _time := 0.0
+var _lock_exposure := false        # --mill-shots --lock-exposure: comparison captures
 var _noise := FastNoiseLite.new()
 var _oneshots: Array = []            # [player, interval, timer]
 var _prompt: Label
@@ -768,7 +777,10 @@ func show_hint(text: String, seconds := 4.0) -> void:
 # --- Every frame --------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	_time += delta
+	if not _lock_exposure:
+		_time += delta
+	else:
+		inside_since = 100.0
 	if player == null:
 		player = main.get("player") if main else null
 	var cam := get_viewport().get_camera_3d()
@@ -1187,6 +1199,21 @@ func _wing_test() -> void:
 			ok = false
 			await _print_blocker()
 			break
+	# the dressed rooms: up to the reception desk from the hall, and into the
+	# ward round its nearest bed and privacy curtain (MillWing)
+	for trip: Array in [[Vector3(27.2, MillBuild.F + 0.1, 146.6), [["the reception desk", Vector3(30.3, 0, 143.1)]]],
+			[Vector3(27.7, MillBuild.F + 0.1, 152.2), [["the ward door", Vector3(27.7, 0, 153.9)],
+				["beside the nearest bed", Vector3(28.36, 0, 155.2)], ["the head of that bed", Vector3(28.4, 0, 155.5)],
+				["back to the ward door", Vector3(27.7, 0, 153.9)]]]]:
+		await _place(trip[0])
+		for leg: Array in trip[1]:
+			var got: bool = await _walk_to(leg[1], 12.0)
+			var p := player.global_position
+			print("TEST wing: to %s %s (at %.1f, %.2f, %.1f)" % [leg[0], "PASS" if got else "FAIL", p.x, p.y, p.z])
+			if not got:
+				ok = false
+				await _print_blocker()
+				break
 	print("TEST wing-selftest passed: %s" % ok)
 	get_tree().quit()
 
@@ -1213,6 +1240,7 @@ func _shots() -> void:
 	player = main.get("player")
 	if player:
 		player.visible = false
+	_lock_exposure = "--lock-exposure" in args
 	if "--lit" in args:
 		for l in aisle_lamps:
 			set_lamp(l, true)
@@ -1232,6 +1260,18 @@ func _shots() -> void:
 		cam.look_at(VIEWS[view][1], Vector3.UP)
 		for i in frames:
 			await get_tree().process_frame
+		if "--stats" in args:
+			# frame cost at this view: wall time over 30 frames, and what the
+			# renderer drew in the last one (comparable between builds even on
+			# a software renderer, where the milliseconds are not)
+			var t0 := Time.get_ticks_usec()
+			for i in 30:
+				await RenderingServer.frame_post_draw
+			var ms := (Time.get_ticks_usec() - t0) / 30000.0
+			print("STATS %s: %.1f ms/frame, %d draw calls, %d objects, %d primitives" % [view, ms,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 		await RenderingServer.frame_post_draw
 		var path := "%s/%s_%s.png" % [out, view, main.quality]
 		get_viewport().get_texture().get_image().save_png(path)

@@ -436,9 +436,17 @@ func _wood(ground: TriangleMesh) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
 	var space := get_world_3d().direct_space_state
-	var groups := {}        # [chunk x, chunk z] -> Array[Transform3D]
+	var groups := {}        # [chunk x, chunk z, variant] -> Array[Transform3D]
 	var spacing := 6.5
 	var planted := 0
+	# Groves and clearings, not an even plantation: a slow noise thins the
+	# wood to open ground in places and thickens it in others; some trees come
+	# up in twos and threes from one spot, and a grove's trees stand taller.
+	# Each square mixes two of the three models, so neighbours differ.
+	var groves := FastNoiseLite.new()
+	groves.seed = 77
+	groves.frequency = 0.021
+	groves.fractal_octaves = 2
 	var z := GRID_MIN.y + 4.0
 	while z < GRID_MAX.y - 4.0:
 		var x := GRID_MIN.x + 4.0
@@ -446,30 +454,48 @@ func _wood(ground: TriangleMesh) -> void:
 			var p := Vector2(x + rng.randf_range(-2.6, 2.6), z + rng.randf_range(-2.6, 2.6))
 			x += spacing
 			var away := _play_distance(p)
-			var chance := lerpf(0.8, 0.28, smoothstep(30.0, WOOD_REACH, away))
+			var grove := clampf(groves.get_noise_2d(p.x, p.y) * 0.9 + 0.5, 0.0, 1.0)
+			var chance := minf(0.95, lerpf(0.8, 0.28, smoothstep(30.0, WOOD_REACH, away)) * lerpf(0.2, 1.3, grove))
 			if away < TREE_CLEAR or away > WOOD_REACH or rng.randf() > chance or _in_buildings(p):
 				continue
-			var y := terrain_y(p.x, p.y)
-			var hit := ground.intersect_segment(Vector3(p.x, 80.0, p.y), Vector3(p.x, -80.0, p.y))
-			if not hit.is_empty():
-				y = (hit["position"] as Vector3).y
-			# nothing solid in the way (the mill's wing, a car, a wall)
-			var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 30.0, p.y), Vector3(p.x, y + 0.3, p.y))
-			if not space.intersect_ray(q).is_empty():
-				continue
-			var basis := Basis(Vector3.UP, rng.randf() * TAU)
-			basis = Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.09)) * basis
-			basis = basis.scaled(Vector3.ONE * rng.randf_range(0.85, 1.45))
-			var xf := Transform3D(basis, Vector3(p.x, y - 0.12, p.y))
-			tree_xforms.append(xf)
-			var key := Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
-			if not groups.has(key):
-				groups[key] = []
-			groups[key].append(xf)
-			planted += 1
+			var spots: Array[Vector2] = [p]
+			var size := rng.randf_range(0.75, 1.45) * lerpf(0.88, 1.12, grove)
+			if rng.randf() < 0.12 + 0.22 * grove:
+				for k in 1 + int(rng.randf() < 0.35):
+					var a := rng.randf() * TAU
+					spots.append(p + Vector2(cos(a), sin(a)) * rng.randf_range(1.2, 2.6))
+			for i in spots.size():
+				var at := spots[i]
+				if i > 0 and (_play_distance(at) < TREE_CLEAR or _in_buildings(at)):
+					continue
+				var y := terrain_y(at.x, at.y)
+				var hit := ground.intersect_segment(Vector3(at.x, 80.0, at.y), Vector3(at.x, -80.0, at.y))
+				if not hit.is_empty():
+					y = (hit["position"] as Vector3).y
+				# nothing solid in the way (the mill's wing, a car, a wall)
+				var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, y + 30.0, at.y), Vector3(at.x, y + 0.3, at.y))
+				if not space.intersect_ray(q).is_empty():
+					continue
+				var basis := Basis(Vector3.UP, rng.randf() * TAU)
+				# the ones sharing a spot lean apart
+				var lean_dir := Vector3(at.x - p.x, 0, at.y - p.y).normalized() if i > 0 else \
+						Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+				var lean := rng.randf_range(0.06, 0.16) if i > 0 else rng.randf_range(0.0, 0.09)
+				basis = Basis(lean_dir.cross(Vector3.UP).normalized() * -1.0, lean) * basis
+				basis = basis.scaled(Vector3.ONE * (size * (rng.randf_range(0.6, 0.85) if i > 0 else 1.0)))
+				var xf := Transform3D(basis, Vector3(at.x, y - 0.12, at.y))
+				tree_xforms.append(xf)
+				var cx := floori(at.x / CHUNK)
+				var cz := floori(at.y / CHUNK)
+				var variant := posmod(cx * 7 + cz * 13 + (1 if rng.randf() < 0.4 else 0), 3)
+				var key := Vector3i(cx, cz, variant)
+				if not groups.has(key):
+					groups[key] = []
+				groups[key].append(xf)
+				planted += 1
 		z += spacing
-	for key: Vector2i in groups:
-		var variant := posmod(key.x * 7 + key.y * 13, 3)
+	for key: Vector3i in groups:
+		var variant := key.z
 		var near_node := _chunk(near_meshes[variant % near_meshes.size()], groups[key])
 		near_node.visibility_range_end_margin = 6.0
 		_near_nodes.append(near_node)

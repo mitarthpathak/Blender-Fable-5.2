@@ -66,6 +66,25 @@ const VIEWS := {
 	"front_door": [Vector3(1.70, 1.62, -0.45), Vector3(2.8, 0.9, 18.0)],
 	"junction": [Vector3(9.5, 1.65, 9.4), Vector3(2.0, 1.4, 24.0)],
 	"side_street": [Vector3(5.6, 1.65, 27.0), Vector3(1.2, 1.6, 50.0)],
+	# Ashgrove from the player's gate to 16 Ashgrove and its pole (P3), at eye height
+	"porch_across": [Vector3(23.0, 1.6, 19.2), Vector3(19.6, 1.3, -0.5)],
+	"porch_close": [Vector3(16.6, 1.2, 6.8), Vector3(18.8, 1.0, -0.4)],
+	"ashgrove_east": [Vector3(5.5, 1.25, 11.2), Vector3(20.0, 1.0, 2.5)],
+	"junction_home": [Vector3(3.6, 1.15, 25.0), Vector3(3.2, 1.6, 0.0)],
+	"home_gate": [Vector3(1.8, 1.25, 11.0), Vector3(1.8, 1.25, -0.2)],
+	# Ashgrove's road and gutters, and the walk from the gate to the porch
+	"kerb_west": [Vector3(-8.0, 1.1, 15.5), Vector3(6.0, -0.4, 10.0)],
+	"gate_path": [Vector3(1.6, 1.1, 9.7), Vector3(1.9, -0.2, 3.5)],
+	# the fallen tree across the east end of Ashgrove: down the road at it,
+	# at the snapped stump, and where the crown came down on L9's fence
+	"tree_road": [Vector3(26.0, 1.1, 15.0), Vector3(35.5, 0.3, 13.5)],
+	"tree_stump": [Vector3(32.4, 1.15, 22.6), Vector3(36.4, 0.0, 19.6)],
+	"tree_crown": [Vector3(34.0, 1.15, 10.6), Vector3(37.0, -0.35, 7.4)],
+	# the mill: from the county road, through the gate, and up close at the
+	# east loading bay (dock 05) with the delivery pickup backed against it
+	"mill_approach": [Vector3(6.0, -0.6, 104.0), Vector3(4.0, -1.0, 137.0)],
+	"mill_yard": [Vector3(4.8, -1.6, 123.0), Vector3(6.0, -1.9, 137.0)],
+	"dock_bay": [Vector3(14.6, -1.65, 131.2), Vector3(10.6, -2.45, 136.9)],
 	"fence_a": [Vector3(25.0, 1.5, 51.5), Vector3(27.3, 0.8, 55.8)],
 	"fence_b": [Vector3(13.6, 1.5, -14.0), Vector3(11.6, 0.8, -17.2)],
 }
@@ -312,8 +331,9 @@ var fixed_scale := false           # set by --scale=
 ## patches, sidewalks and concrete are damp. Darker, and smoother, so the
 ## street lights and the moon put a sheen on them. Roughness here multiplies
 ## each texture's own roughness channel; the third number is the specular.
-## The puddles keep their own settings.
-const WET := {"road": [0.8, 0.62, 0.42], "road_patch": [0.82, 0.66, 0.42], "sidewalk": [0.86, 0.75, 0.42],
+## The puddles keep their own settings. The road itself has mostly dried:
+## the water stays where it collects, painted on by road_edges.gd.
+const WET := {"road": [0.86, 0.84, 0.38], "road_patch": [0.88, 0.86, 0.38], "sidewalk": [0.86, 0.75, 0.42],
 	"concrete": [0.88, 0.8, 0.45]}
 
 
@@ -755,6 +775,18 @@ func _self_test() -> void:
 		reached.z, reached.y, "PASS" if reached.z >= 125.5 and absf(reached.y + 3.19) < 0.3 else "FAIL"])
 	if reached.z < 125.5:
 		print("TEST   blocked by %s" % await _blocker(player))
+	# On across the yard to the way in (dock 04, mill_bay.gd): between the two
+	# bollards and up the steps onto the dock, at the jammed shutter.
+	for leg: Vector3 in [Vector3(3.0, 0, 131.5), Vector3(3.0, 0, 133.4), Vector3(3.0, 0, 135.9)]:
+		if not await _walk_to(player, leg, 12.0):
+			break
+	var dock := player.global_position
+	print("TEST yard to the entrance steps: reached z=%.1f y=%.2f (dock floor -2.46 from z 135.4): %s" % [
+		dock.z, dock.y, "PASS" if dock.z >= 135.4 and absf(dock.y + 2.455) < 0.15 else "FAIL"])
+	if dock.z < 135.4:
+		print("TEST   blocked by %s" % await _blocker(player))
+	var bay: Dictionary = get_node("WorldPass").stats.get("mill_bay", {}) if has_node("WorldPass") else {}
+	print("TEST mill receiving bay: %s: %s" % [bay, "PASS" if bay.get("tyre_triangles_cut", 0) > 0 and bay.get("bumpers", 0) == 2 else "FAIL"])
 	# Up a curb from the road onto the sidewalk.
 	player.global_position = Vector3(10.0, -0.5, 13.0)
 	await _walk(player, 0.0, 3.5)
@@ -768,12 +800,72 @@ func _self_test() -> void:
 	# Along Ashgrove to the east end.
 	player.global_position = Vector3(30.0, -0.5, 14.2)
 	await _walk(player, -PI / 2.0, 6.0)
-	print("TEST east end: stopped at x=%.1f (the fallen trunk crosses this line at 34.8, edge wall at 39)" % player.global_position.x)
+	print("TEST east end: stopped at x=%.1f (the fallen tree's crown is in the way from 32.5, its trunk crosses at 34.8, edge wall at 39)" % player.global_position.x)
 	player.global_position = Vector3(-24.0, -0.5, 14.2)
 	await _walk(player, PI / 2.0, 6.0)
 	print("TEST west end: stopped at x=%.1f (barriers at -29, edge wall at -31)" % player.global_position.x)
+	await _fallen_tree_checks(player)
 	await _camera_checks(player)
 	get_tree().quit()
+
+
+## The fallen tree at the east end (scripts/world/fallen_tree.gd): walking
+## east along each line across it, the player stops where the tree is first
+## in the way, both ends of the trunk and the crown on L9's fence included,
+## not before (nothing unseen) and not after (nothing walked through). Then
+## the camera, swung round the player at both ends, must not end up inside
+## the branches.
+func _fallen_tree_checks(player: CharacterBody3D) -> void:
+	var stump := find_child("fallen_tree_stump", true, false) as Node3D
+	for lane: Array in [["north sidewalk", 8.95], ["road", 11.6], ["road centre", 14.2], ["road", 16.6], ["south sidewalk", 19.0], ["lawn by the stump", 20.4]]:
+		var z: float = lane[1]
+		# where the first thing in the way is, by the tree's own geometry
+		var first := 38.5 - 0.1                     # the edge fence
+		for p: Vector3 in FallenTree.low_points:
+			if absf(p.z - z) < 0.3 and p.x > 25.0:
+				first = minf(first, p.x)
+		if stump and absf(stump.global_position.z - z) < 0.36 + 0.3:
+			first = minf(first, stump.global_position.x - sqrt(maxf(0.0, pow(0.36 + 0.28, 2) - pow(stump.global_position.z - z, 2))) + 0.28)
+		var want := first - 0.28
+		player.global_position = Vector3(25.0, 0.2, z)
+		player.velocity = Vector3.ZERO
+		for i in 20:
+			await get_tree().physics_frame
+		await _walk(player, -PI / 2.0, 7.0)
+		var x := player.global_position.x
+		var ok := x <= want + 0.2 and x >= want - 0.7
+		print("TEST fallen tree, %s (z %.1f): stopped at x=%.2f, the tree is first in the way at x=%.2f (want %.2f, -0.7..+0.2): %s" % [
+			lane[0], z, x, first, want, "PASS" if ok else "FAIL"])
+		if not ok:
+			print("TEST   blocked by %s" % await _blocker(player))
+	# the camera swung round the player beside the butt and by the crown
+	var points: PackedVector3Array = []
+	var tree := find_child("fallen_tree", true, false) as MeshInstance3D
+	if tree:
+		for si in tree.mesh.get_surface_count():
+			for v: Vector3 in tree.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				points.append(tree.global_transform * v)
+	var inside := 0
+	var tried := 0
+	for spot: Vector3 in [Vector3(34.6, 0.2, 19.6), Vector3(33.2, 0.2, 13.0), Vector3(33.5, 0.2, 9.3)]:
+		player.global_position = spot
+		player.velocity = Vector3.ZERO
+		for i in 20:
+			await get_tree().physics_frame
+		for k in 12:
+			for pitch: float in [0.0, -0.35]:
+				player.look_at_angles(TAU * k / 12.0, pitch)
+				for i in 8:
+					await get_tree().process_frame
+				var cam := get_viewport().get_camera_3d()
+				tried += 1
+				var near := INF
+				for p in points:
+					near = minf(near, p.distance_squared_to(cam.global_position))
+				if near < 0.09 * 0.09:
+					inside += 1
+	print("TEST fallen tree, camera swung round the player at the butt, the road and the crown: inside the branches %d of %d views (want 0): %s" % [
+		inside, tried, "PASS" if inside == 0 else "FAIL"])
 
 
 ## Movement follows the camera, not the body; aiming turns the body to the camera.
@@ -872,6 +964,10 @@ func _first_person_checks(player: CharacterBody3D) -> void:
 	player.force_aim = true
 	for i in 60:
 		await get_tree().physics_frame
+	# the pose is posed on drawn frames: on a loaded headless run several
+	# physics steps can fall in one, so give it drawn frames to settle too
+	for i in 60:
+		await get_tree().process_frame
 	if rig and rig.rifle:
 		var cam_forward := -cam.global_transform.basis.z
 		var muzzle: Vector3 = rig.rifle.global_transform.basis.z.normalized()

@@ -11,6 +11,9 @@ extends RefCounted
 ##   shop_windows_atlas.png;
 ## - window-sized plywood boards on the houses: boarded_window.png.
 ##
+## The sash windows of the Ashgrove houses near the player (HouseFronts.KIT)
+## get no card: house_fronts.gd hangs real curtains behind their glass.
+##
 ## The atlases show whole windows, frame and siding included; only the pane
 ## inside the frame (or the board inside it) goes on the model's pane, which
 ## has its own frame. Each pane gets a card a few millimetres in front of it,
@@ -32,7 +35,8 @@ static var _mats := {}
 static func apply(town: Node3D) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7311
-	var got := {"lit": 0, "day": 0, "boarded": 0, "shop": 0}
+	var got := {"lit": 0, "day": 0, "boarded": 0, "shop": 0, "kit": 0}
+	HouseFronts.windows.clear()
 	var lamps: Array[Vector3] = []
 	for l in town.find_children("lit_window*", "Light3D", true, false):
 		lamps.append((l as Node3D).global_position if l.is_inside_tree() else (l as Node3D).position)
@@ -76,6 +80,11 @@ static func apply(town: Node3D) -> Dictionary:
 						for lp in lamps:
 							if lp.distance_to(at) < 2.6:
 								here = "lit"
+				if here in ["day", "lit"] and HouseFronts.wants(mi, size):
+					# Ashgrove's houses: real curtains behind the glass instead (house_fronts.gd)
+					HouseFronts.windows.append([mi, q, here])
+					got["kit"] += 1
+					continue
 				if not cards.has(here):
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
