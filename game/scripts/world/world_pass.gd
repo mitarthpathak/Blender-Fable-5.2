@@ -97,6 +97,10 @@ func build() -> void:
 	stats["porch_webs"] = PorchWebs.attach(self)      # cobwebs and drifted leaves under the porch roofs (porch_webs.gd)
 	stats["fence_wear"] = FenceWear.attach(self)   # damp feet, grime, loose and fallen boards on the fences (fence_wear.gd)
 	stats["wind_litter"] = WindLitter.attach(self)   # paper blown along the streets, bags flapping on the fences (wind_litter.gd)
+	stats["user_photos"] = UserPhotos.swap_all(world)   # the user's own photos over the old textures (user_photos.gd)
+	stats["user_photo_decals"] = UserPhotos.place(self)
+	if "--dump-materials" in OS.get_cmdline_user_args():
+		UserPhotos.dump(world)
 	PhysicsProps.attach(self)
 	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
 
