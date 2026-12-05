@@ -85,6 +85,8 @@ const VIEWS := {
 	"mill_approach": [Vector3(6.0, -0.6, 104.0), Vector3(4.0, -1.0, 137.0)],
 	"mill_yard": [Vector3(4.8, -1.6, 123.0), Vector3(6.0, -1.9, 137.0)],
 	"dock_bay": [Vector3(14.6, -1.65, 131.2), Vector3(10.6, -2.45, 136.9)],
+	"fence_a": [Vector3(25.0, 1.5, 51.5), Vector3(27.3, 0.8, 55.8)],
+	"fence_b": [Vector3(13.6, 1.5, -14.0), Vector3(11.6, 0.8, -17.2)],
 }
 
 var _street_lights: Array[OmniLight3D] = []
