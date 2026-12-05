@@ -33,7 +33,7 @@ const REPLACE := {
 ## material name -> the user's photo (materials whose texture is not a file of their own)
 const BY_MATERIAL := {
 	"door": "door_wood_weathered.png", "lawn_dead": "lawn_dead.png",
-	"wood_weathered": "pallet_wood.png", "metal_rust": "drum_rusty.png",
+	"wood_weathered": "pallet_wood.png",
 }
 ## photos whose old texture held other things (an atlas): never swapped by name
 const NOT_BY_NAME := ["leaf_atlas.png", "house_numbers.png", "leaf_litter.png"]
@@ -75,6 +75,11 @@ static func swap_all(root: Node) -> Dictionary:
 				d.texture_normal = null
 				out["decals"] += 1
 		elif n is GeometryInstance3D:
+			var lname := String(n.name).to_lower()
+			if n is MeshInstance3D and ("drum" in lname or "barrel" in lname):
+				(n as MeshInstance3D).material_override = _solid("drum_rusty.png", 0.75)
+				out["drums"] = out.get("drums", 0) + 1
+				continue
 			var mats: Array = []
 			var gi := n as GeometryInstance3D
 			mats.append(gi.material_override)
