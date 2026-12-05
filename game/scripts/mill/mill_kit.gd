@@ -46,6 +46,13 @@ const SETS := {
 	"chrome": ["chrome_diff.png", "chrome_nor.png", "chrome_orm.png", 0.6, Color(0.9, 0.9, 0.9)],
 	"linen": ["gen/woven_cloth.png", "@bump", "", 0.8, Color(1.0, 0.98, 0.94), 0.95],
 	"cardboard": ["gen/cardboard_boxes_atlas.png", "@bump", "", 0.9, Color(1.0, 1.0, 1.0), 0.9],
+	# only the reception office and the ward (MillWing): the same paints and
+	# woods as the wing round them, tuned so each surface answers light in its
+	# own way. The 7th value scales the relief.
+	"room_cream": ["gen/wall_plaster_cream.png", "@bump", "", 2.5, Color(1.0, 1.0, 1.0), 0.98, 0.8],    # flat emulsion: no sheen
+	"room_teal": ["gen/wall_paint_teal.png", "@bump", "", 2.5, Color(1.0, 1.0, 1.0), 0.9, 0.8],        # the dado, matte too
+	"laminate": ["gen/wood_varnished.png", "@bump", "", 1.6, Color(1.0, 1.0, 1.0), 0.5, 0.18],         # a satin desk top: smooth, a soft sheen
+	"room_metal": ["metal_neutral_diff.jpg", "rusty_painted_metal_nor_gl_1k.jpg", "", 1.4, Color(0.8, 0.8, 0.76), 0.34, 0.45],  # stove enamel on steel
 }
 
 static var _materials := {}       # key -> Material, shared by every kit
@@ -80,6 +87,15 @@ static func material(key: String) -> Material:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if s.size() > 5:
 			m.roughness = s[5]
+		if s.size() > 6:
+			m.normal_scale = s[6]
+		match key:
+			"room_cream", "room_teal":
+				m.metallic_specular = 0.3
+			"laminate":
+				m.metallic_specular = 0.55
+			"room_metal":
+				m.metallic_specular = 0.6
 		mat = m
 	else:
 		var m := StandardMaterial3D.new()
@@ -145,6 +161,37 @@ static func material(key: String) -> Material:
 				m.albedo_color = Color(0.78, 0.72, 0.64)
 				m.roughness = 0.9
 				m.uv1_scale = Vector3(2.0, 2.0, 2.0)
+			"log_pages":               # the reception desk's open patient log (MillWing.register)
+				m.albedo_texture = log_pages_texture()
+				m.roughness = 0.92
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			"phone_plastic":           # the desk phone's moulded ABS: smooth, a soft sheen
+				m.roughness = 0.38
+				m.metallic_specular = 0.5
+			"cotton":                  # the ward's pillows and sheets: white cotton, the weave only in the relief
+				m.albedo_color = Color(0.93, 0.93, 0.9)
+				m.normal_enabled = true
+				m.normal_texture = PhotoTextures.bump_normal(load(TEX + "gen/woven_cloth.png"), 2.0)
+				m.roughness = 0.9
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.uv1_scale = Vector3(3.0, 3.0, 3.0)
+			"paper":                   # loose sheets in the office: dead matte, a little light through them
+				m.roughness = 0.97
+				m.metallic_specular = 0.25
+				m.backlight_enabled = true
+				m.backlight = Color(0.25, 0.24, 0.22)
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			"bare_steel":              # where hands have worn the paint off a rail: dull grey steel
+				m.albedo_color = Color(0.56, 0.56, 0.55)
+				m.metallic = 0.85
+				m.roughness = 0.42
+			"worn_brass":              # a pull whose chrome has rubbed through to the brass under it
+				m.albedo_color = Color(0.7, 0.55, 0.3)
+				m.metallic = 1.0
+				m.roughness = 0.3
+			"enamel":                  # enamelled steel: a nurse's tray, glossy white over dark rims
+				m.roughness = 0.22
+				m.metallic_specular = 0.6
 			"shadow":                  # the watcher: something that drinks the light
 				m.albedo_color = Color(0.012, 0.011, 0.012)
 				m.roughness = 0.95
@@ -154,6 +201,68 @@ static func material(key: String) -> Material:
 		mat = m
 	_materials[key] = mat
 	return mat
+
+
+## The open patient log's two pages, drawn here rather than kept as an image
+## file: ruled rows under red column rules, blue-ink writing in every cell of
+## the left page and the first rows of the right, a gutter shadow down the
+## middle and a cup ring. u 0..0.5 is the left page, v 0 the top edge.
+static func log_pages_texture() -> ImageTexture:
+	var w := 1024
+	var h := 704
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1995
+	for x in w:
+		var g := absf(x - w * 0.5) / (w * 0.5)
+		var shade := 0.16 * pow(maxf(0.0, 1.0 - g * 9.0), 1.5) + 0.05 * maxf(0.0, g - 0.9) * 10.0
+		img.fill_rect(Rect2i(x, 0, 1, h), Color(0.925, 0.894, 0.808).darkened(shade))
+	var cols := [0.0, 0.17, 0.52, 0.74, 1.0]
+	for page in 2:
+		var x0 := 40 + page * (w / 2)
+		var x1 := x0 + w / 2 - 80
+		# the title and the column heads: short red strokes where the print is
+		img.fill_rect(Rect2i(x0, 26, 200 if page == 0 else 60, 7), Color(0.32, 0.2, 0.2))
+		img.fill_rect(Rect2i(x0, 62, x1 - x0, 2), Color(0.67, 0.24, 0.24))
+		for i in cols.size():
+			var cx := x0 + int(cols[i] * (x1 - x0))
+			img.fill_rect(Rect2i(cx, 62, 2 if i in [0, 4] else 1, h - 92), Color(0.75, 0.35, 0.35))
+			if i < 4:
+				img.fill_rect(Rect2i(cx + 5, 47, 40, 5), Color(0.6, 0.2, 0.2))
+		var filled := 23 if page == 0 else 9
+		var r := 0
+		for y in range(90, h - 30, 26):
+			img.fill_rect(Rect2i(x0, y, x1 - x0, 1), Color(0.59, 0.67, 0.78))
+			if r < filled:
+				for i in 4:
+					var a := x0 + int(cols[i] * (x1 - x0)) + 6
+					var b := x0 + int(cols[i + 1] * (x1 - x0)) - 6
+					_scrawl(img, rng, a, a + int((b - a) * rng.randf_range(0.4, 0.95)), y - 8)
+			r += 1
+	# a ring left by a cup on the right page
+	for k in 720:
+		var t := k / 720.0 * TAU
+		for rr in range(60, 65):
+			img.set_pixel(765 + int(cos(t) * rr), 482 + int(sin(t) * rr), Color(0.67, 0.55, 0.39))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## One run of blue-ink handwriting from x a to b along the line at y.
+static func _scrawl(img: Image, rng: RandomNumberGenerator, a: int, b: int, y: int) -> void:
+	var px := float(a)
+	var t := 0
+	var ink := Color(0.14, 0.18, 0.43)
+	while px < b:
+		t += 1
+		var step := rng.randf_range(2.0, 5.0)
+		if rng.randf() < 0.06:
+			px += rng.randf_range(4.0, 9.0)        # a gap between words
+			continue
+		var py := y + sin(t * 1.7 + rng.randf()) * rng.randf_range(2.0, 6.0)
+		for k in int(step):
+			img.fill_rect(Rect2i(int(px) + k, int(py), 2, 2), ink)
+		px += step
 
 
 # --- Primitives ------------------------------------------------------------------
@@ -237,6 +346,49 @@ func box(key: String, lo: Vector3, hi: Vector3, color := Color.WHITE, collide :=
 		var shape := BoxShape3D.new()
 		shape.size = (hi - lo).abs()
 		_shapes.append([shape, Transform3D(Basis.IDENTITY, (lo + hi) / 2.0)])
+
+
+## A smooth surface through a grid of points: `rows` is an Array of
+## PackedVector3Array, all the same length (row r, column c). Normals are
+## averaged at each point so cloth and cushions shade round, not faceted; uvs
+## run along the grid, `uv_size` metres to one texture repeat. `flip` turns
+## the front face over. Seen from both sides when the key's material is
+## double-sided (fabric, linen).
+func sheet(key: String, rows: Array, uv_size: Vector2, color := Color.WHITE, flip := false) -> void:
+	var nr := rows.size()
+	var nc := (rows[0] as PackedVector3Array).size()
+	var normals := PackedVector3Array()
+	normals.resize(nr * nc)
+	for r in nr - 1:
+		for c in nc - 1:
+			var a: Vector3 = rows[r][c]
+			var b: Vector3 = rows[r][c + 1]
+			var d: Vector3 = rows[r + 1][c]
+			var n := (b - a).cross(d - a)
+			for rc: Vector2i in [Vector2i(r, c), Vector2i(r, c + 1), Vector2i(r + 1, c), Vector2i(r + 1, c + 1)]:
+				normals[rc.x * nc + rc.y] += n
+	# uvs: distance along each row and down each column
+	var us := []
+	for r in nr:
+		var u := PackedFloat32Array([0.0])
+		for c in range(1, nc):
+			u.append(u[c - 1] + (rows[r][c] as Vector3).distance_to(rows[r][c - 1]))
+		us.append(u)
+	var s := _arrays(key)
+	for r in nr - 1:
+		for c in nc - 1:
+			var quad_ids := [Vector2i(r, c), Vector2i(r, c + 1), Vector2i(r + 1, c + 1), Vector2i(r + 1, c)]
+			var tri := [0, 2, 1, 0, 3, 2] if not flip else [0, 1, 2, 0, 2, 3]
+			for k in tri:
+				var id: Vector2i = quad_ids[k]
+				var n: Vector3 = normals[id.x * nc + id.y].normalized()
+				s[0].append(rows[id.x][id.y])
+				s[1].append(-n if flip else n)
+				var v := 0.0
+				for rr in id.x:
+					v += (rows[rr + 1][id.y] as Vector3).distance_to(rows[rr][id.y])
+				s[2].append(Vector2(us[id.x][id.y] / uv_size.x, v / uv_size.y))
+				s[3].append(color)
 
 
 ## A box of `size` placed by `xform` (centre and turn), uvs from its own axes.

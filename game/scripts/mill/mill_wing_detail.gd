@@ -259,7 +259,8 @@ static func _bin(f: MillKit, at: Vector3, tipped: bool) -> void:
 
 static func _lobby(f: MillKit, rng: RandomNumberGenerator) -> void:
 	_papers(f, rng, Vector3(28.0, F, 140.4), 1.4, 9)
-	_papers(f, rng, Vector3(31.2, F, 142.6), 0.5, 4)
+	# sheets that slid out of the open drawer, in a heap below it (MillWing.reception_desk)
+	_papers(f, rng, Vector3(32.2, F, 142.5), 0.13, 4)
 	_bin(f, Vector3(29.2, F, 140.6), true)
 	_bin(f, Vector3(32.2, F, 143.2), false)
 	# a water cooler by the east wall, its bottle half empty
@@ -312,11 +313,13 @@ static func _ward(f: MillKit, rng: RandomNumberGenerator) -> void:
 	MillWing.chair(f, Vector3(29.0, F + 0.04, 154.2), 1.2, 1.5)
 	for i in 4:
 		var x := 25.4 + i * 2.2 + 0.82
-		f.cylinder("plaster", Vector3(x, F + 0.8, MillWing.Z1 - 0.35), Vector3(0, 0.1, 0), 0.04, 10, Color(0.92, 0.9, 0.86))
+		# the cup stands back on the nearest bed's locker, where the nurse's tray leaves room
+		var cup := Vector3(x - 0.14, F + 0.8, MillWing.Z1 - 0.2) if i == MillWing.WARD_HERO else Vector3(x, F + 0.8, MillWing.Z1 - 0.35)
+		f.cylinder("plaster", cup, Vector3(0, 0.1, 0), 0.04, 10, Color(0.92, 0.9, 0.86))
 		if i % 2 == 0:
 			f.cylinder("glass_clear", Vector3(x - 0.1, F + 0.8, MillWing.Z1 - 0.25), Vector3(0, 0.2, 0), 0.06, 10)
-	# folded blankets at the feet of the made beds
-	for i: int in [0, 2, 3]:
+	# the stripped bed's blanket, folded at its foot (the others are on their beds)
+	for i: int in [2]:
 		var x := 25.4 + i * 2.2
 		f.box("fabric", Vector3(x - 0.38, F + 0.61, 154.75), Vector3(x + 0.38, F + 0.71, 155.1), Color(0.5, 0.36, 0.3))
 	_papers(f, rng, Vector3(28.5, F, 154.0), 0.6, 2)
@@ -484,8 +487,16 @@ static func _decals(root: Node3D, rng: RandomNumberGenerator) -> void:
 	for fp: Array in [[Vector3(22.5, F, 151.9), Vector3(1, 0, 0)], [Vector3(26.2, F, 152.0), Vector3(1, 0, 0)],
 			[Vector3(29.9, F, 151.8), Vector3(1, 0, 0)], [Vector3(34.1, F, 153.8), Vector3(0, 0, 1)],
 			[Vector3(34.3, U, 147.5), Vector3(-1, 0, 0)], [Vector3(30.6, U, 147.4), Vector3(-1, 0, 0)],
-			[Vector3(27.6, F, 144.0), Vector3(0, 0, -1)]]:
-		_decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.85), fp[1] as Vector3)   # the trail walks up the image
+			# in from the hall to the reception desk, ending at the chair
+			[Vector3(28.2, F, 144.75), Vector3(1, 0, -0.55)], [Vector3(29.95, F, 143.55), Vector3(1, 0, -0.55)]]:
+		_decal(root, PhotoTextures.GEN + "dirt_footprints.png", fp[0], Vector3.DOWN, 1.0, 2.0, 0.3, Color(1, 1, 1, 0.85), (fp[1] as Vector3).normalized())   # the trail walks up the image
+	# the floor under the reception chair, worn by years of it being pushed back
+	# and pulled in: a grey patch where the feet stand, and drag marks running
+	# to and from the desk (MillWing.DESK_CHAIR)
+	var ch := MillWing.DESK_CHAIR
+	_decal(root, HOUSE + "floor_grime.png", ch + Vector3(0, 0, 0.12), Vector3.DOWN, 1.0, 0.75, 0.2, Color(0.4, 0.37, 0.33, 1.0), Vector3(1, 0, 0))
+	for dx: float in [-0.19, 0.19]:
+		_decal(root, HOUSE + "scuffs.png", ch + Vector3(dx, 0, 0.18), Vector3.DOWN, 0.9, 0.16, 0.2, Color(0.3, 0.28, 0.26, 1.0), Vector3(1, 0, 0))
 	# a calendar on the office wall
 	_decal(root, MILL_TEX + "calendar_1995.png", Vector3(33.2, U + 1.6, 144.6), Vector3(-1, 0, 0), 0.42, 0.6, 0.1)
 	# a puddle under the lobby's leaking window
