@@ -222,13 +222,16 @@ static func place(wp: WorldPass) -> Dictionary:
 			n += 1
 	st["gutters"] = n
 	# the houses: numbers, mats, screens on the doors, mailboxes, paths worn in the lawns
+	var plaque := 0
 	for p: Dictionary in HouseFronts.PORCHES:
 		var span: Vector2 = p["x"]
 		var mid := (span.x + span.y) * 0.5
 		var wall: float = p["wall"]
 		var front: float = p["front"]
 		if p["house"] != "House":
-			_decal(wp, "house_numbers.png", Vector3(mid + 0.75, 1.65, wall), Vector3.FORWARD, 0.42, 0.28, 0.2)
+			var nd := _decal(wp, "house_numbers.png", Vector3(mid + 0.75, 1.65, wall), Vector3.FORWARD, 0.24, 0.26, 0.2)
+			nd.texture_albedo = _plaque([0, 2, 3][plaque % 3])     # 12, 16, 18: 14 is the player's own
+			plaque += 1
 			_decal(wp, "doormat.png", Vector3(mid, float(p["deck"]) + 0.01, wall + 0.45), Vector3.DOWN, 0.9, 0.6, 0.2)
 			_quad(root, "window_screen.png", Vector3(mid, float(p["deck"]) + 1.02, wall + 0.06), Basis.IDENTITY, Vector2(0.9, 2.0))
 		_ground_decal(wp, root, "lawn_path.png", mid, front + 2.6, 1.1, 3.4, PI * 0.5, 0.9)
@@ -364,3 +367,29 @@ static func _decal(wp: WorldPass, file: String, at: Vector3, into: Vector3, w: f
 	var d := wp.decal(USER + file, at, into, w, h, depth, tint, up, fade)
 	d.texture_albedo = small(file)
 	return d
+
+
+## One plaque of the four in house_numbers.png (12, 14, 16, 18, left to right).
+static func _plaque(i: int) -> Texture2D:
+	var key := "plaque_%d" % i
+	if _small.has(key):
+		return _small[key]
+	var src := photo("house_numbers.png")
+	if src == null:
+		return null
+	var img := src.get_image().duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	if img.has_mipmaps():
+		img.clear_mipmaps()
+	var w := img.get_width()
+	var h := img.get_height()
+	var x0 := int(w * 0.015)
+	var cw := int((w * 0.97) / 4.0)
+	var region := img.get_region(Rect2i(x0 + cw * i, int(h * 0.28), cw, int(h * 0.45)))
+	if region.get_width() > 256:
+		region.resize(256, 256 * region.get_height() / region.get_width(), Image.INTERPOLATE_BILINEAR)
+	region.generate_mipmaps()
+	var t := ImageTexture.create_from_image(region)
+	_small[key] = t
+	return t
