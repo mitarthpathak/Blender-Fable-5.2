@@ -106,6 +106,9 @@ func _make_post() -> void:
 	post.material = _post_mat
 	layer.add_child(post)
 	post.visible = not "--no-post" in OS.get_cmdline_user_args()
+	if "--no-grain" in OS.get_cmdline_user_args():    # comparison captures: no grain or fringes
+		_post_mat.set_shader_parameter("grain", 0.0)
+		_post_mat.set_shader_parameter("aberration", 0.0)
 
 
 # --- The flashlight ----------------------------------------------------------------------------
