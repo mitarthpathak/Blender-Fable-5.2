@@ -120,6 +120,8 @@ func _sitting(perches: Array[Transform3D]) -> void:
 		_yaws.append(perches[i].basis.get_euler().y)
 	var node := MultiMeshInstance3D.new()
 	node.name = "crows_perched"
+	# moved every drawn frame (_process): drawn where put, not smoothed between physics steps
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	node.multimesh = _sit
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = 120.0
@@ -145,6 +147,8 @@ func _flying(town: Node3D) -> void:
 		_fly.append(mm)
 		var node := MultiMeshInstance3D.new()
 		node.name = "crows_flying_%d" % _fly.size()
+		# moved every drawn frame (_process): drawn where put, not smoothed between physics steps
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)

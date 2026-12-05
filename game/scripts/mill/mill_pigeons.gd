@@ -87,6 +87,8 @@ func _birds(perches: Array[Transform3D]) -> void:
 		_yaws.append(perches[i].basis.get_euler().y)
 	var node := MultiMeshInstance3D.new()
 	node.name = "pigeons"
+	# moved every drawn frame (_process): drawn where put, not smoothed between physics steps
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	node.multimesh = _mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)

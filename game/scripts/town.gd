@@ -80,6 +80,8 @@ const VIEWS := {
 	"tree_road": [Vector3(26.0, 1.1, 15.0), Vector3(35.5, 0.3, 13.5)],
 	"tree_stump": [Vector3(32.4, 1.15, 22.6), Vector3(36.4, 0.0, 19.6)],
 	"tree_crown": [Vector3(34.0, 1.15, 10.6), Vector3(37.0, -0.35, 7.4)],
+	"fence_a": [Vector3(25.0, 1.5, 51.5), Vector3(27.3, 0.8, 55.8)],
+	"fence_b": [Vector3(13.6, 1.5, -14.0), Vector3(11.6, 0.8, -17.2)],
 }
 
 var _street_lights: Array[OmniLight3D] = []
