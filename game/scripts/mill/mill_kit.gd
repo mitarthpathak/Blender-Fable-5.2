@@ -562,6 +562,11 @@ func build(parent: Node3D, label: String, shadows := true) -> Array[MeshInstance
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if not shadows or key in ["glass", "glass_clear", "glass_broken", "window_day", "bulb", "red_lamp", "dark"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			# both faces: the wing's ceilings and the walls are single sheets facing
+			# into the rooms, and from above the mill's moon saw only their backs,
+			# which a shadow map skips: moonlight fell through them onto the floors
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		parent.add_child(mi)
 		out.append(mi)
 	if not _shapes.is_empty():
