@@ -512,6 +512,10 @@ func material(key: String) -> Material:
 		"wood":     # torn, fresh fibres
 			s.albedo_color = Color(1.0, 0.92, 0.78)
 			s.roughness = 0.88
+			if UserPhotos.enabled() and UserPhotos.photo("wood_splinter.png") != null:
+				s.albedo_texture = UserPhotos.photo("wood_splinter.png")   # the user's photo
+				s.uv1_triplanar = true
+				s.uv1_scale = Vector3(4, 4, 4)
 		"rot":      # the punky heart
 			s.albedo_color = Color(0.16, 0.1, 0.06)
 			s.roughness = 1.0

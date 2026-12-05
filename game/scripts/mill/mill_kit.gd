@@ -75,6 +75,8 @@ static func material(key: String) -> Material:
 		var m := ORMMaterial3D.new()
 		m.resource_name = "mill_" + key
 		m.albedo_texture = load(TEX + s[0])
+		if key == "linen" and UserPhotos.enabled() and UserPhotos.photo("curtain_hospital.png") != null:
+			m.albedo_texture = UserPhotos.photo("curtain_hospital.png")   # the user's photo (world/user_photos.gd)
 		m.albedo_color = s[4]
 		m.normal_enabled = true
 		m.normal_texture = PhotoTextures.bump_normal(m.albedo_texture, 3.0) if s[1] == "@bump" else load(TEX + s[1])

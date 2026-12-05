@@ -94,6 +94,8 @@ static func apply_town(town: Node3D) -> Dictionary:
 	var done := {}
 	var asphalt := tex("asphalt_wet.png")
 	var siding := tex("clapboard_siding.png")
+	if UserPhotos.enabled() and UserPhotos.photo("siding_white.png") != null:
+		siding = UserPhotos.photo("siding_white.png")   # the user's photo (user_photos.gd)
 	for mi in town.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
 		if mesh == null:
