@@ -771,6 +771,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 ## showed: every house, pole and tree past a few lots stood in full sun, and
 ## their shadows slid in as the player walked up the street.
 const SUN_SHADOW_REACH := {"high": 110.0, "low": 60.0}
+const SUN_SHADOW_OPACITY_HIGH := 0.68
 
 
 func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void:
@@ -782,6 +783,13 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	key.directional_shadow_fade_start = 0.75 if sun else 0.8
 	# A sun on a clear day draws a crisper edge than the moon through cloud.
 	key.shadow_blur = (1.0 if p.sky_sun_disc > 0.5 else 1.4) if sun else _model_shadow.y
+	# On High the sun reaches 110 m, and the hospital across from 14 Ashgrove
+	# (17 Ashgrove, two storeys and 22 m long) laid a block of near-black over
+	# the house and the street. The sky's light gets into a real shadow that
+	# size: it stays, drawn lighter, and its edge a little softer.
+	key.shadow_opacity = SUN_SHADOW_OPACITY_HIGH if sun and high else 1.0
+	if sun and high:
+		key.shadow_blur *= 1.35
 
 
 func _capture_base() -> void:
