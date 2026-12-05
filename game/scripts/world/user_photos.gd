@@ -43,6 +43,31 @@ static func enabled() -> bool:
 	return not ("--user-photos=off" in OS.get_cmdline_user_args())
 
 
+static var _small := {}
+## A decal's copy of a photo, at most 512 wide: decal textures share one atlas,
+## and full-size photos made it bigger than the memory there is.
+static func small(file: String) -> Texture2D:
+	if _small.has(file):
+		return _small[file]
+	var t := photo(file)
+	if t == null:
+		return null
+	var img := t.get_image()
+	if img == null:
+		return t
+	img = img.duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	if img.has_mipmaps():
+		img.clear_mipmaps()
+	if img.get_width() > 512:
+		img.resize(512, 512 * img.get_height() / img.get_width(), Image.INTERPOLATE_BILINEAR)
+	img.generate_mipmaps()
+	var out := ImageTexture.create_from_image(img)
+	_small[file] = out
+	return out
+
+
 static func photo(file: String) -> Texture2D:
 	if not ResourceLoader.exists(USER + file):
 		return null
@@ -71,7 +96,7 @@ static func swap_all(root: Node) -> Dictionary:
 			var d := n as Decal
 			var p := _for(d.texture_albedo)
 			if p != null:
-				d.texture_albedo = p
+				d.texture_albedo = small(p.resource_path.get_file())
 				d.texture_normal = null
 				out["decals"] += 1
 		elif n is GeometryInstance3D:
@@ -183,7 +208,7 @@ static func place(wp: WorldPass) -> Dictionary:
 		var along := (b - a) / len
 		# the kerb's face: the user's weathered curb
 		var face := (a + b) * 0.5 + Vector3.UP * 0.08
-		var kd := wp.decal(USER + "curb_concrete.png", face, -out, len + 0.05, 0.22, 0.3, Color.WHITE, Vector3.UP, 40.0)
+		var kd := _decal(wp, "curb_concrete.png", face, -out, len + 0.05, 0.22, 0.3, Color.WHITE, Vector3.UP, 40.0)
 		kd.sorting_offset = 1.0
 		if rng.randf() > len / 5.0:
 			continue
@@ -193,7 +218,7 @@ static func place(wp: WorldPass) -> Dictionary:
 			var file := "storm_drain.png" if n % 5 == 0 else ("gutter_leaves.png" if n % 2 == 0 else "gutter_wet.png")
 			var w := 1.0 if file == "storm_drain.png" else 2.0
 			var g := wp.ground_y(at.x, at.z)
-			wp.decal(USER + file, Vector3(at.x, g, at.z), Vector3.DOWN, w, w * 0.6, 0.6, Color.WHITE, out, 45.0)
+			_decal(wp, file, Vector3(at.x, g, at.z), Vector3.DOWN, w, w * 0.6, 0.6, Color.WHITE, out, 45.0)
 			n += 1
 	st["gutters"] = n
 	# the houses: numbers, mats, screens on the doors, mailboxes, paths worn in the lawns
@@ -203,24 +228,24 @@ static func place(wp: WorldPass) -> Dictionary:
 		var wall: float = p["wall"]
 		var front: float = p["front"]
 		if p["house"] != "House":
-			wp.decal(USER + "house_numbers.png", Vector3(mid + 0.75, 1.65, wall), Vector3.FORWARD, 0.42, 0.28, 0.2)
-			wp.decal(USER + "doormat.png", Vector3(mid, float(p["deck"]) + 0.01, wall + 0.45), Vector3.DOWN, 0.9, 0.6, 0.2)
+			_decal(wp, "house_numbers.png", Vector3(mid + 0.75, 1.65, wall), Vector3.FORWARD, 0.42, 0.28, 0.2)
+			_decal(wp, "doormat.png", Vector3(mid, float(p["deck"]) + 0.01, wall + 0.45), Vector3.DOWN, 0.9, 0.6, 0.2)
 			_quad(root, "window_screen.png", Vector3(mid, float(p["deck"]) + 1.02, wall + 0.06), Basis.IDENTITY, Vector2(0.9, 2.0))
 		_ground_decal(wp, root, "lawn_path.png", mid, front + 2.6, 1.1, 3.4, PI * 0.5, 0.9)
 		_mailbox(wp, root, Vector3(span.x - 0.6, 0.0, front + 4.6))
 	_mailbox(wp, root, Vector3(0.4, 0.0, 7.9))
-	wp.decal(USER + "doormat.png", Vector3(1.775, 0.03, 0.70), Vector3.DOWN, 0.86, 0.56, 0.2)
+	_decal(wp, "doormat.png", Vector3(1.775, 0.03, 0.70), Vector3.DOWN, 0.86, 0.56, 0.2)
 	# the mill: its faded name, weeds along the facade, the reversing marks
-	wp.decal(USER + "ghost_sign_mill.png", GHOST_SIGN, Vector3.BACK, 9.0, 6.0, 0.6, Color(1, 1, 1, 0.4), Vector3.UP, 120.0)
+	_decal(wp, "ghost_sign_mill.png", GHOST_SIGN, Vector3.BACK, 9.0, 6.0, 0.6, Color(1, 1, 1, 0.4), Vector3.UP, 120.0)
 	for i in 8:
 		var wx := -14.0 + i * 3.4 + rng.randf_range(-0.6, 0.6)
 		if absf(wx - MillBay.BAY_X) < 2.6 or absf(wx - 6.0) < 1.6:
 			continue
 		_quad(root, "yard_edge_weeds.png", Vector3(wx, MillBay.Y_YARD + 0.42, MillBay.APRON_Z - 0.06), Basis(Vector3.UP, PI), Vector2(1.4, 0.93))
-	wp.decal(USER + "tyre_marks_reverse.png", Vector3(2.0, MillBay.Y_YARD, 129.0), Vector3.DOWN, 5.0, 3.3, 0.6, Color(1, 1, 1, 0.7), Vector3(0.4, 0, 1), 60.0)
+	_decal(wp, "tyre_marks_reverse.png", Vector3(2.0, MillBay.Y_YARD, 129.0), Vector3.DOWN, 5.0, 3.3, 0.6, Color(1, 1, 1, 0.7), Vector3(0.4, 0, 1), 60.0)
 	for mx in [-12.0, -7.5, 16.5]:
-		wp.decal(USER + "moss_patch.png", Vector3(mx, MillBay.Y_YARD, MillBay.APRON_Z - 0.5), Vector3.DOWN, 0.9, 0.9, 0.4)
-	wp.decal(USER + "oil_stain_patch.png", Vector3(-3.0, MillBay.Y_YARD, 127.0), Vector3.DOWN, 1.6, 1.6, 0.6)
+		_decal(wp, "moss_patch.png", Vector3(mx, MillBay.Y_YARD, MillBay.APRON_Z - 0.5), Vector3.DOWN, 0.9, 0.9, 0.4)
+	_decal(wp, "oil_stain_patch.png", Vector3(-3.0, MillBay.Y_YARD, 127.0), Vector3.DOWN, 1.6, 1.6, 0.6)
 	_tree_bits(wp, root, rng)
 	st["decals"] = root.get_child_count()
 	return st
@@ -229,7 +254,7 @@ static func place(wp: WorldPass) -> Dictionary:
 static func _ground_decal(wp: WorldPass, root: Node3D, file: String, x: float, z: float, w: float, h: float, ang: float, alpha: float) -> void:
 	var g := wp.ground_y(x, z)
 	var up := Vector3(sin(ang), 0, -cos(ang))
-	var d := wp.decal(USER + file, Vector3(x, g, z), Vector3.DOWN, w, h, 0.6, Color(1, 1, 1, alpha), up, 50.0)
+	var d := _decal(wp, file, Vector3(x, g, z), Vector3.DOWN, w, h, 0.6, Color(1, 1, 1, alpha), up, 50.0)
 	d.sorting_offset = 2.0
 
 
@@ -298,7 +323,7 @@ static func _tree_bits(wp: WorldPass, root: Node3D, rng: RandomNumberGenerator) 
 	if stump != null:
 		var s0 := stump.global_position
 		var top := Vector3(s0.x, -0.45 - 0.1 + 0.9, s0.z)
-		wp.decal(USER + "stump_top.png", top + Vector3.UP * 0.05, Vector3.DOWN, 0.72, 0.72, 0.3)
+		_decal(wp, "stump_top.png", top + Vector3.UP * 0.05, Vector3.DOWN, 0.72, 0.72, 0.3)
 		for i in 3:
 			var a := rng.randf() * TAU
 			var dir := Vector3(cos(a), 0, sin(a))
@@ -332,3 +357,10 @@ static func _tree_bits(wp: WorldPass, root: Node3D, rng: RandomNumberGenerator) 
 		var y := wp.ground_y(x, z)
 		var h := rng.randf_range(8.0, 11.0)
 		_quad(root, "bare_branches.png", Vector3(x, y + h * 0.5 - 0.2, z), Basis(Vector3.UP, PI * 0.5 * side), Vector2(h / 1.5, h))
+
+
+static func _decal(wp: WorldPass, file: String, at: Vector3, into: Vector3, w: float, h: float, depth := 0.5,
+		tint := Color.WHITE, up := Vector3.UP, fade := 60.0) -> Decal:
+	var d := wp.decal(USER + file, at, into, w, h, depth, tint, up, fade)
+	d.texture_albedo = small(file)
+	return d
