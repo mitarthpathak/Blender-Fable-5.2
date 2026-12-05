@@ -24,6 +24,9 @@ const NO_COLLISION_NAMES := ["stairs"]
 ## How far each door swings, in degrees about its hinge, if the model does
 ## not say. Blender's Z rotation is Godot's Y.
 const DOOR_SWING_DEFAULT := {"door_front": -95.0}
+## The way out of the house: the glazed front door and the screen door before it
+## stand open for good, and are not doors the player can shut (degrees).
+const ALWAYS_OPEN := {"door_front": -95.0, "door_screen": -105.0}
 
 const TV_COLOR := Color(0.55, 0.70, 1.0)
 ## Night fog: a dark, slightly blue grey. Used for the sky, the distance fog and the haze.
@@ -182,7 +185,9 @@ func _setup_collision() -> int:
 	for node in _all_nodes(house):
 		if node is MeshInstance3D:
 			var mesh_node := node as MeshInstance3D
-			if _is_door(mesh_node.name):
+			if ALWAYS_OPEN.has(String(mesh_node.name)):
+				mesh_node.rotation.y = deg_to_rad(ALWAYS_OPEN[String(mesh_node.name)])
+			elif _is_door(mesh_node.name):
 				_doors.append(mesh_node)
 				# Every door is modelled shut at zero turn; some are left ajar.
 				mesh_node.set_meta("closed_y", 0.0)
@@ -556,8 +561,8 @@ func _self_test() -> void:
 	for door in _doors:
 		if String(door.name) == "door_front":
 			front = door
-	print("TEST front door found: ", front != null, "  nearest at spawn: ",
-		_nearest_door().name if _nearest_door() else "none")
+	var fixed := house.find_child("door_front", true, false) as Node3D
+	print("TEST front door stands open for good: ", fixed != null and absf(rad_to_deg(fixed.rotation.y) + 95.0) < 1.0 and front == null)
 	if front:
 		var before := front.rotation.y
 		toggle_door(front)
