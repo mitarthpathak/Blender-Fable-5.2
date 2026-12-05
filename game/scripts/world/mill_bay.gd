@@ -30,6 +30,9 @@ const DOOR_W := 4.0
 const DOOR_LO := Y_YARD + 0.68
 const DOOR_HI := Y_YARD + 4.2
 ## The tyre-mark decal's square of the yard (x, z).
+## The photos made for the town (game/assets/town/textures/user/): used where
+## they are present, the drawn versions otherwise.
+const USER := "res://assets/town/textures/user/"
 const MARKS := Rect2(-6.0, 121.6, 23.0, 15.3)
 
 var wp: WorldPass
@@ -61,6 +64,7 @@ func build() -> Dictionary:
 	_tyre_marks()
 	_entrance()
 	_signs()
+	_photos()
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats
 
@@ -189,7 +193,7 @@ func _dock_edge() -> void:
 		var sx: float = spalls[i]
 		var w := rng.randf_range(0.25, 0.55)
 		var h := rng.randf_range(0.12, 0.26)
-		_decal(_spall_texture(i), Vector3(sx, APRON_TOP - h * 0.5, APRON_Z), Vector3(0, 0, 1), w, h, 1.0, 0.25)
+		_decal(_photo_or("concrete_spall.png", _spall_texture(i)), Vector3(sx, APRON_TOP - h * 0.5, APRON_Z), Vector3(0, 0, 1), w, h, 1.0, 0.25)
 		_decal(_spall_texture(i + 10, true), Vector3(sx, APRON_TOP, APRON_Z + 0.08), Vector3.DOWN, w * 0.9, 0.16, 0.95, 0.2)
 		if i == 2:
 			for r in 2:
@@ -208,7 +212,7 @@ func _dock_edge() -> void:
 	k.box("wood", Vector3(x1 + 0.3, Y_YARD, FACE_Z - 0.42), Vector3(x1 + 1.4, Y_YARD + 0.06, FACE_Z - 0.28), Color(0.5, 0.44, 0.36))
 	_build(k, "dock05_edge")
 	# hazard stripes on the dock face, worn away in the middle where loads went over
-	_decal(_hazard_texture(), Vector3(BAY_X, Y_YARD + 0.4, APRON_Z), Vector3(0, 0, 1), x1 - x0 - 0.1, 0.6, 0.85, 0.2)
+	_decal(_photo_or("hazard_stripes_worn.png", _hazard_texture()), Vector3(BAY_X, Y_YARD + 0.4, APRON_Z), Vector3(0, 0, 1), x1 - x0 - 0.1, 0.6, 0.85, 0.2)
 	stats["spalls"] = spalls.size()
 
 
@@ -364,7 +368,7 @@ func _entrance() -> void:
 		var b: Vector2 = path[i + 1]
 		var mid := (a + b) * 0.5
 		var dir := Vector3(b.x - a.x, 0, b.y - a.y).normalized()
-		var dd := wp.decal("res://assets/town/textures/gen/dirt_footprints.png", Vector3(mid.x, Y_YARD + 0.1, mid.y), Vector3.DOWN,
+		var dd := wp.decal(USER + "footpath_wear.png" if ResourceLoader.exists(USER + "footpath_wear.png") else "res://assets/town/textures/gen/dirt_footprints.png", Vector3(mid.x, Y_YARD + 0.1, mid.y), Vector3.DOWN,
 			0.8, a.distance_to(b) + 0.3, 0.4, Color(0.8, 0.74, 0.66, 0.75), -dir, 50.0)
 		dd.reparent(root)
 
@@ -374,6 +378,8 @@ func _entrance() -> void:
 ## Restrained, period: dock numbers stencilled on the brick, and one
 ## enamel plate by the way in.
 func _signs() -> void:
+	if _photo_signs():
+		return
 	for e: Array in [["03", -7.55], ["04", 0.32], ["05", BAY_X - 2.55]]:
 		var l := Label3D.new()
 		l.text = e[0]
@@ -415,14 +421,16 @@ static var _paint: Material
 
 ## MillKit's build, with "painted" given a white base so the vertex colours
 ## are the paint (the mill's own painted steel is tinted green-grey).
-func _build(k: MillKit, label: String, shadows := true) -> void:
-	for mi in k.build(root, label, shadows):
+func _build(k: MillKit, label: String, shadows := true) -> Array[MeshInstance3D]:
+	var out := k.build(root, label, shadows)
+	for mi in out:
 		if mi.name.ends_with("_painted"):
 			if _paint == null:
 				_paint = MillKit.material("painted").duplicate()
 				(_paint as BaseMaterial3D).albedo_color = Color.WHITE
 				(_paint as BaseMaterial3D).vertex_color_is_srgb = true
 			mi.material_override = _paint
+	return out
 
 
 static func _dim(c: Color, f: float) -> Color:
@@ -488,3 +496,146 @@ static func _hazard_texture() -> Texture2D:
 		var wear := 0.55 + n * 0.8 - 0.55 * exp(-pow((u - 0.5) * 3.0, 2.0))
 		var a := clampf(wear * 1.6, 0.0, 0.9)
 		return (Color(0.72, 0.56, 0.12, a) if stripe else Color(0.06, 0.06, 0.05, a)))
+
+
+# --- Photos ---------------------------------------------------------------------------------------
+
+static var _photo_cache := {}
+
+
+static func photo(file: String) -> Texture2D:
+	if not ResourceLoader.exists(USER + file):
+		return null
+	return load(USER + file)
+
+
+## A decal texture: the photo cut to its painted part, or `fallback`.
+static func _photo_or(file: String, fallback: Texture2D, region := Rect2(0, 0, 1, 1)) -> Texture2D:
+	var key := "%s|%s" % [file, region]
+	if _photo_cache.has(key):
+		return _photo_cache[key]
+	var t := photo(file)
+	if t == null:
+		return fallback
+	var img := t.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var r := Rect2i(Vector2i(region.position * Vector2(img.get_size())), Vector2i(region.size * Vector2(img.get_size())))
+	img = img.get_region(r)
+	var used := img.get_used_rect() if img.detect_alpha() != Image.ALPHA_NONE else Rect2i(Vector2i.ZERO, img.get_size())
+	img = img.get_region(used.grow(4).intersection(Rect2i(Vector2i.ZERO, img.get_size())))
+	img.generate_mipmaps()
+	var out := ImageTexture.create_from_image(img)
+	_photo_cache[key] = out
+	return out
+
+
+## A surface in world-space triplanar mapping: one tile of the photo every
+## `metres`, so it reads at the same scale whatever the mesh's uvs are.
+static func photo_material(file: String, metres: float, roughness := 0.85, bump := 2.0) -> Material:
+	var key := "m|%s|%s" % [file, metres]
+	if _photo_cache.has(key):
+		return _photo_cache[key]
+	var t := photo(file)
+	if t == null:
+		return null
+	var m := StandardMaterial3D.new()
+	m.resource_name = "photo_" + file.get_basename()
+	m.albedo_texture = t
+	m.normal_enabled = true
+	m.normal_texture = PhotoTextures.bump_normal(t, bump)
+	m.roughness = roughness
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / metres
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_photo_cache[key] = m
+	return m
+
+
+func _skin(label: String, key: String, file: String, metres: float, roughness := 0.85) -> void:
+	var m := photo_material(file, metres, roughness)
+	var mi := root.get_node_or_null("%s_%s" % [label, key]) as MeshInstance3D
+	if m and mi:
+		mi.material_override = m
+		stats["photo_surfaces"] = stats.get("photo_surfaces", 0) + 1
+
+
+## Dock numbers cut from one stencil sheet, and the enamel plate.
+func _photo_signs() -> bool:
+	if photo("dock_numbers.png") == null or photo("sign_receiving.png") == null:
+		return false
+	var docks := [["03", -7.55], ["04", 0.32], ["05", BAY_X - 2.55]]
+	for i in docks.size():
+		var tex := _photo_or("dock_numbers.png", null, Rect2(i / 3.0, 0, 1.0 / 3.0, 1))
+		var a := float(tex.get_width()) / tex.get_height()
+		_decal(tex, Vector3(docks[i][1], Y_YARD + 2.85, FACE_Z), Vector3(0, 0, 1), 0.5 * a, 0.5, 0.9, 0.3)
+	# the enamel plate: the photo on a thin steel backing, on the brick by the way in
+	var px := 6.25
+	var py := Y_YARD + 3.15
+	var w := 0.84
+	var h := w / 1.5
+	var back := MillKit.new()
+	back.box("iron", Vector3(px - w * 0.5, py - h * 0.5, FACE_Z - 0.012), Vector3(px + w * 0.5, py + h * 0.5, FACE_Z - 0.002), Color(0.2, 0.2, 0.2))
+	back.build(root, "entrance_plate", false)
+	var q := MeshInstance3D.new()
+	q.name = "entrance_plate_face"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(w, h)
+	q.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = photo("sign_receiving.png")
+	m.roughness = 0.35
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	q.material_override = m
+	q.position = Vector3(px, py, FACE_Z - 0.013)
+	q.rotation.y = PI                 # facing the yard (-z)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(q)
+	stats["signs"] = 4
+	stats["photo_signs"] = true
+	return true
+
+
+## The user's photos on dock 05 and the yard: rubber, painted and chequer
+## steel, the yard's slabs and the docks' concrete, and the stains the work
+## left (oil under the truck, rust under the bolts, the broken downpipe).
+func _photos() -> void:
+	_skin("dock05_bumpers", "rubber", "dock_bumper_rubber.png", 0.5, 0.8)
+	_skin("dock05_shutter", "painted", "steel_painted_green.png", 1.2, 0.7)
+	_skin("dock05_edge", "plate", "chequer_plate.png", 0.6, 0.55)
+	_skin("entrance_steps", "painted", "bollard_yellow.png", 0.8, 0.6)
+	# the yard's slabs and the docks' concrete
+	var yard_mat := photo_material("mill_yard_concrete.png", 3.0, 0.9, 1.5)
+	var yard := wp.town.get_node_or_null("ground_mill_yard") as MeshInstance3D
+	if yard and yard_mat:
+		for i in yard.mesh.get_surface_count():
+			var m := yard.mesh.surface_get_material(i)
+			if m and m.resource_name == "concrete_yard":
+				yard.set_surface_override_material(i, yard_mat)
+				stats["photo_surfaces"] = stats.get("photo_surfaces", 0) + 1
+	var apron_mat := photo_material("dock_apron_concrete.png", 1.4, 0.9)
+	var shed := wp.town.get_node_or_null("barrier_mill_receiving") as MeshInstance3D
+	if shed and apron_mat:
+		for i in shed.mesh.get_surface_count():
+			var m := shed.mesh.surface_get_material(i)
+			if m and m.resource_name.begins_with("barrier_concrete"):
+				shed.set_surface_override_material(i, apron_mat)
+				stats["photo_surfaces"] = stats.get("photo_surfaces", 0) + 1
+	# oil where the truck has stood, and where the trucks before it stood
+	var oil := _photo_or("oil_stain_patch.png", null)
+	if oil:
+		var stop: Vector2 = stats.get("truck_rear_axle", Vector2(BAY_X, 134.0))
+		_decal(oil, Vector3(stop.x + 0.3, Y_YARD, stop.y - 2.0), Vector3.DOWN, 1.6, 1.3, 0.85, 0.4)
+		_decal(oil, Vector3(-5.0, Y_YARD, 133.2), Vector3.DOWN, 1.2, 1.0, 0.6, 0.4)
+	# rust run down from the bumper plates' bolts
+	var rust := _photo_or("rust_streak.png", null)
+	if rust:
+		for bx: float in [BAY_X - 1.9, BAY_X + 1.9]:
+			for dx: float in [-0.13, 0.13]:
+				_decal(rust, Vector3(bx + dx, Y_YARD + 0.08, APRON_Z), Vector3(0, 0, 1), 0.07, 0.24, 0.8, 0.1)
+	# the broken downpipe (x 7.15, its foot gone at 1.6 m): the wall below it is soaked
+	var damp := _photo_or("brick_water_stain.png", null)
+	if damp:
+		_decal(damp, Vector3(7.15, Y_YARD + 0.85, FACE_Z), Vector3(0, 0, 1), 0.9, 1.7, 0.9, 0.4)
+	stats["photos"] = true
